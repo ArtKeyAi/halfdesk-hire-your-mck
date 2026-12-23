@@ -204,7 +204,7 @@ function without(edits: Record<string, string>, id: string, same: boolean): Reco
 function Line({ id, value, label, locked, big = false, strong = false, onChange }: { id: string; value: string; label?: string; locked: boolean; big?: boolean; strong?: boolean; onChange: (value: string) => void }) {
   return (
     <div className="grid">
-      <span aria-hidden className={`${big ? 'text-title' : strong ? 'text-body font-semibold' : 'text-body'} whitespace-pre-wrap opacity-0`} style={{ gridArea: '1 / 1', padding: '5px 9px', wordBreak: 'break-word' }}>{`${value} `}</span>
+      <span aria-hidden className={`${big ? 'text-title' : strong ? 'text-body font-semibold' : 'text-body'} whitespace-pre-wrap opacity-0`} style={{ gridArea: '1 / 1', padding: '5px 9px', wordBreak: 'break-word', pointerEvents: 'none' }}>{`${value} `}</span>
       <Textarea
         id={id}
         aria-label={label}
