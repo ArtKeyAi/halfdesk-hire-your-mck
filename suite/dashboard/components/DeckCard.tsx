@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, formatAgo, LoadingButton, Notice, Skeleton, StatusDot, XIcon } from '@halfdesk/dashboard';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, formatAgo, LoadingButton, Notice, plural, Skeleton, StatusDot, XIcon } from '@halfdesk/dashboard';
 import { useState } from 'react';
 import { act, faceOf, pictureOf, say, useDeck, useDeckRuns, type Deck, type Entry } from '../lib/decks';
 
@@ -15,10 +15,11 @@ export function standing(deck: Deck, working: boolean, sample: boolean): { tone:
 
 /** What a deck holds, on one line. */
 export function facts(deck: Deck): string {
-  const { slides, numbers, gaps } = deck.counts;
-  if (!slides) return 'The brief is saved';
-  if (deck.stage === 'storyline' || deck.kind === 'storyline') return `${slides} slides, storyline only`;
-  return `${slides} slides, ${numbers} numbers${numbers > 0 && gaps === 0 ? ', all traced' : ''}`;
+  const { numbers, gaps, estimates } = deck.counts;
+  const slides = plural(deck.counts.slides, 'slide', 'slides');
+  if (!deck.counts.slides) return 'The brief is saved';
+  if (deck.stage === 'storyline' || deck.kind === 'storyline') return `${slides}, storyline only`;
+  return `${slides}, ${plural(numbers, 'number', 'numbers')}${estimates > 0 ? `, ${estimates} of them estimates` : numbers > 0 && gaps === 0 ? ', all traced' : ''}`;
 }
 
 export function DeckCard({ entry, onOpen }: { entry: Entry; onOpen: (deck: Deck) => void }) {

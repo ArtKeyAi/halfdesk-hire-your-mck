@@ -31,6 +31,11 @@ BY_KIND = {'chart': 'bar-ranking', 'kpi': 'kpi-big-numbers', 'panels': 'multi-ch
 BY_CHART = {'line': 'line-trend', 'column': 'column-time-series', 'stacked_column': 'stacked-column', 'stacked_area': 'stacked-column', 'stacked_100': 'stacked-100', 'waterfall': 'waterfall-bridge', 'scatter': 'scatter-bubble'}
 
 
+# A key that only one kind of body has.
+PLAINLY = {'chart_type': 'chart', 'panels': 'panels', 'terms': 'equation', 'drivers': 'model', 'periods': 'timeline', 'quadrant_labels': 'matrix', 'root': 'tree', 'table_type': 'table', 'steps': 'process',
+           'situation': 'case', 'sets': 'venn', 'geo': 'map', 'nodes': 'org', 'segments': 'landscape', 'from_label': 'from_to', 'names': 'dumbbell', 'roof': 'framework', 'style': 'text'}
+
+
 class BadChanges(Exception):
     pass
 
@@ -291,6 +296,18 @@ def fill(spec: dict, brief: dict, settings: dict) -> dict:
             s['status'] = 'filled'
             continue
         body = s.get('body') if isinstance(s.get('body'), dict) else {}
+        side = s.get('layout')
+        if isinstance(side, dict):  # what a layout or a panel plainly is
+            if isinstance(side.get('sidebar'), dict):
+                side.setdefault('variant', 'takeaway_sidebar')
+                side['sidebar'].setdefault('kind', next((k for k in ('big_number', 'reasons') if side['sidebar'].get(k)), 'bullets'))
+            elif not side.get('variant'):
+                s.pop('layout')
+        for part in [body, *[panel.get('body') for panel in body.get('panels') or [] if isinstance(panel, dict)]]:
+            if isinstance(part, dict) and part and 'kind' not in part:
+                hint = next((k for k in PLAINLY if k in part), None)
+                if hint:
+                    part['kind'] = PLAINLY[hint]
         s.setdefault('archetype', BY_CHART.get(body.get('chart_type')) or BY_KIND.get(body.get('kind'), 'bullet-argument'))
         s.setdefault('message_type', COMPARE_OF.get(s['archetype'], 'structure'))
         s.setdefault('lead_message', {'text': s['id']})

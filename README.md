@@ -22,7 +22,7 @@ PowerPoint charts, and an Excel workbook that traces every number to its source.
 | ![Decks](screenshots/1-decks.png) | ![Storyline: the argument, title by title](screenshots/3-storyline.png) |
 | ![Sources: every number and where it comes from](screenshots/4-sources.png) | ![Questions you'll be asked](screenshots/5-questions.png) |
 
-They show a real deck made with the suite in about ten minutes. Harbor Grocery is a made-up company; the data is public.
+They show real decks made with the suite in 3 to 11 minutes each. The companies are made up; the market data is public.
 
 ## What you need
 
