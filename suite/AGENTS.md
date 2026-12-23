@@ -37,6 +37,7 @@ The brief's `kind`: `full` (a deck with every number sourced), `storyline` (titl
 - `"title": "..."` on a slide is its `lead_message.text`.
 - An id that exists is updated key by key, `null` removes a key, `"remove": ["7"]` removes slides or numbers, `"order": ["1", "3", "2"]` puts slides in order. `"summary": [{"id": "2", "text": "..."}]` changes one line of the summary; `storyline.exec_summary` replaces all of it.
 - Several numbers from one source are one entry, so write them that way: `{"source_id": "s1", "unit": "%", "locator": "Table 3", "rows": [["a21", "EV share of new cars", 0.032, "2021", "the words on the page"], ["a22", "EV share of new cars", 0.058, "2022", "..."]]}`. Each row is id, label, value, period, excerpt; what stands beside `rows` counts for all of them.
+- An entry with the wrong shape comes back under `refused`, and everything else is taken in: send only that entry again.
 - A calculated number: `{"id": "gap", "label": "...", "value": 0.146, "unit": "%", "calc": "a - b"}`. Its source is filled in.
 
 ## The storyline

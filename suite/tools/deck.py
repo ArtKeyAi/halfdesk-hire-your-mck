@@ -37,11 +37,20 @@ sys.path.insert(0, str(ROOT / 'tools'))
 
 from kit import env  # noqa: E402
 
+LONGEST = 180  # characters in a title, as the skill's schema allows
 NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,59}$')
 
 
 class Refused(Exception):
     """Something to tell the person or the agent, in one or two sentences."""
+
+
+class WrongShape(Refused):
+    """Parts of a change the spec can't hold: what is wrong with each, where, and the spec they were found in."""
+
+    def __init__(self, lines: list[str], places: list[str], spec: dict):
+        super().__init__('The deck was not changed, because these parts have the wrong shape:\n' + '\n'.join(f'- {line}' for line in lines))
+        self.lines, self.places, self.spec = lines, places, spec
 
 
 # ---------------------------------------------------------------- small helpers
@@ -82,7 +91,7 @@ def log(data: dict) -> None:
     with contextlib.suppress(OSError):
         path = DECKS / deck / 'log.jsonl'
         lines = path.read_text(encoding='utf-8').splitlines()[-199:] if path.exists() else []
-        said = {k: data[k] for k in ('ok', 'problem', 'fix', 'weigh', 'stage', 'sources_checked', 'seconds') if k in data}
+        said = {k: data[k] for k in ('ok', 'problem', 'refused', 'fix', 'weigh', 'stage', 'sources_checked', 'seconds') if k in data}
         lines.append(json.dumps({'at': now(), 'do': name, 'with': [a[:400] for a in args[1:]], **said}, ensure_ascii=False))
         path.write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
 
@@ -260,10 +269,10 @@ def draw(folder: Path, spec: dict, brief: dict, state: dict, found: list[dict]) 
     return seen
 
 
-def remember(folder: Path, label: str) -> None:
-    """Keeps the deck as it is, so its next change can be taken back."""
-    if (folder / 'deck.json').exists():
-        save(folder / 'before.json', {'label': label, 'at': now(), 'spec': load(folder / 'deck.json')})
+def remember(folder: Path, label: str, spec: dict | None) -> None:
+    """Keeps the deck from before a change that worked, so it can be taken back."""
+    if spec:
+        save(folder / 'before.json', {'label': label, 'at': now(), 'spec': spec})
 
 
 def rebuild(folder: Path, spec: dict, state: dict, *, recheck: bool = False) -> tuple[dict, list[dict], dict | None]:
@@ -281,7 +290,7 @@ def rebuild(folder: Path, spec: dict, state: dict, *, recheck: bool = False) -> 
     broken = [p for p in found if p['rule'] == 'schema']
     if broken:
         trial.unlink(missing_ok=True)
-        raise Refused('The deck was not changed, because these parts have the wrong shape:\n' + '\n'.join(f'- {line}' for line in plain_shapes(spec, broken)[:14]))
+        raise WrongShape(plain_shapes(spec, broken)[:14], [p['text'].partition(': ')[0] for p in broken], spec)
     if stopped:
         trial.unlink(missing_ok=True)
         raise Refused(f'The deck was not changed: the check stopped ({stopped}). Look for an id that points at nothing.')
@@ -359,19 +368,33 @@ def cmd_build(deck: str, raw: str = '', final: str = 'false') -> int:
     with held(folder):
         state = load(folder / 'state.json', {})
         before = load(folder / 'deck.json')
-        if state.get('finished') and changes:  # the first change of a new run
-            remember(folder, 'Last change')
+        first = bool(state.get('finished') and changes)  # the first change of a new run
+        if first:
             state.update(finished=False, undo='back')
         doing(folder, 'Checking every source again' if last else 'Checking and drawing the slides')
         spec = S.merge(before or {}, changes)
         state['finished'] = last
-        seen, found, checked = rebuild(folder, spec, state, recheck=last)
+        refused: list[str] = []
+        try:
+            seen, found, checked = rebuild(folder, spec, state, recheck=last)
+        except WrongShape as e:  # what is fine goes in, so only the rest has to be sent again
+            rest = S.without(changes, e.places, e.spec)
+            if not rest:
+                raise
+            refused, last = e.lines, False
+            state['finished'] = False
+            try:
+                seen, found, checked = rebuild(folder, S.merge(before or {}, rest), state)
+            except Refused:
+                raise e from None
+        if first:
+            remember(folder, 'Last change', before)
     c = seen['counts']
     ghosts = seen['stage'] == 'storyline' or seen['kind'] == 'storyline'
     if seen['stage'] == 'storyline':  # the answer is tested once there is data to test it with
         found = [p for p in found if not p['rule'].startswith('DA')]
     told = say_found(found, ghosts)
-    result = {'ok': True, 'deck': folder.name, 'stage': seen['stage'], 'slides': c['slides'], 'numbers': c['numbers'], **told,
+    result = {'ok': True, 'deck': folder.name, **({'refused': refused, 'note': 'Everything else was taken in. Send only these entries again.'} if refused else {}), 'stage': seen['stage'], 'slides': c['slides'], 'numbers': c['numbers'], **told,
               'open_numbers': [f'p. {g["page"]}: {g["what"]}' for g in seen['gaps']][:20] if not ghosts else [], 'seconds': round(time.time() - began, 1)}
     if checked:
         wrong = [f'{x["id"]} ({x["label"]}): "{(x.get("excerpt") or "")[:90]}"' for x in seen['numbers'] if x.get('checked') == 'not_found']
@@ -449,8 +472,11 @@ def cmd_edit(deck: str, raw: str) -> int:
         spec, state = load(folder / 'deck.json'), load(folder / 'state.json', {})
         if not spec:
             raise Refused('This deck has no storyline yet.')
-        remember(folder, edits.get('label') or 'Your edit')
+        before = json.loads(json.dumps(spec))
         state['undo'] = 'back'
+        for text in (edits.get('titles') or {}).values():
+            if len(str(text).strip()) > LONGEST:
+                raise Refused(f'That line has {len(str(text).split())} words. A title holds 21 on two lines, and {LONGEST} characters at most: "{str(text)[:60]}…"')
         changes: dict = {'slides': [{'id': i, 'lead_message': {'text': str(t).strip()}} for i, t in (edits.get('titles') or {}).items() if str(t).strip()]}
         spec = S.merge(spec, changes)
         story = spec['storyline']
@@ -461,12 +487,16 @@ def cmd_edit(deck: str, raw: str) -> int:
         for item in story.get('exec_summary', []):
             text = str((edits.get('summary') or {}).get(item['id']) or '').strip()
             item['text'] = text or item['text']
-        gone = set(edits.get('remove') or [])
+        slides = {s['id'] for s in spec['slides']}
+        gone = {i for i in edits.get('remove') or [] if i in slides}
         spec['slides'] = [s for s in spec['slides'] if s['id'] not in gone]
+        for key in ('decision_audit', 'compile'):
+            S.forget(spec.get(key), gone)
         if edits.get('order'):
             place = {i: k for k, i in enumerate(edits['order'])}
             spec['slides'].sort(key=lambda s: place.get(s['id'], 999))
         seen, found, _ = rebuild(folder, spec, state)
+        remember(folder, edits.get('label') or 'Your edit', before)
     touched = set(edits.get('titles') or {})
     notes = [f'p. {seen["pages"].get(p["slide"])}: {p["text"]}' for p in found if p.get('slide') in touched and (p['level'] == 'fix' or p['rule'] in ('A-03', 'units'))]
     return answer({'ok': True, 'notes': notes[:6]}, 'Saved')

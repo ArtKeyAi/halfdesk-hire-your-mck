@@ -96,6 +96,33 @@ def ungroup(rows: list) -> list:
     return out
 
 
+def forget(o, gone: set) -> None:
+    """Takes removed slides out of every list of slides (the audit's, a correction's)."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k in ('slide_ids', 'affects') and isinstance(v, list):
+                o[k] = [i for i in v if i not in gone]
+            else:
+                forget(v, gone)
+    elif isinstance(o, list):
+        for v in o:
+            forget(v, gone)
+
+
+def without(changes: dict, places: list[str], spec: dict) -> dict | None:
+    """The changes less the entries that have the wrong shape (their places in the filled spec), or None when that leaves nothing."""
+    rest = {**changes, 'data_points': ungroup(changes.get('data_points') or [])}
+    for place in places:
+        top, _, below = place.partition('/')
+        if top in BY_ID and below.split('/')[0].isdigit():
+            bad = spec[top][int(below.split('/')[0])].get('id')
+            rest[top] = [row for row in rest.get(top) or [] if str((row or {}).get('id')) != str(bad)]
+        else:
+            rest.pop(top, None)
+    rest = {k: v for k, v in rest.items() if v}
+    return rest if rest and rest != changes else None
+
+
 def drop_empty(o: dict) -> dict:
     return {k: v for k, v in o.items() if v is not None}
 
@@ -140,7 +167,7 @@ def merge(spec: dict, changes: dict) -> dict:
                     row['lead_message'] = {'text': row['lead_message']}
                 if 'title' in row:
                     row['lead_message'] = {**(row.get('lead_message') or {}), 'text': row.pop('title')}
-                if isinstance(row.get('lead_message'), dict) and old.get('lead_message') and row['lead_message'].get('text', '') != old['lead_message'].get('text'):
+                if isinstance(row.get('lead_message'), dict) and old.get('lead_message') and row['lead_message'].get('text') not in (None, old['lead_message'].get('text')):
                     old = {**old, 'lead_message': {k: v for k, v in old['lead_message'].items() if k in ('highlights', 'clauses')}}
                 if isinstance(row.get('lead_message'), dict):
                     row['lead_message'] = drop_empty({**(old.get('lead_message') or {}), **row['lead_message']})
@@ -160,6 +187,8 @@ def merge(spec: dict, changes: dict) -> dict:
         lines[str(row['id'])].update({k: v for k, v in row.items() if k != 'id'})
     gone = {str(i) for i in changes.get('remove') or []}
     if gone:
+        for key in ('decision_audit', 'compile'):
+            forget(out.get(key), gone)
         for key in BY_ID:
             out[key] = [row for row in out.get(key, []) if row['id'] not in gone]
     if changes.get('order'):
