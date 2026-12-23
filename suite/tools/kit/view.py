@@ -34,6 +34,16 @@ def _title(slide: dict, spec: dict) -> str:
     return ROLES.get(slide['role'], slide['id'])
 
 
+SHOWN_UNITS = {'', '%', 'x', 'pp', 'k', 'K', 'M', 'B', 'bn', 'ratio', 'times'}
+
+
+def with_unit(text: str, unit: str) -> str:
+    """A number with its unit, when the slide's own format leaves it out: 14.2 ¢/kWh, 42 minutes."""
+    if re.match(r'(?:k|K|M|B|bn) ', unit):  # "M units" belongs to the number: 3.92M units
+        return f'{text}{unit}'
+    return text if unit in SHOWN_UNITS or unit.startswith(('$', '€', '£')) or unit in text else f'{text} {unit}'
+
+
 def tidy(problem: str) -> str:
     """A check's words without its codes, for people."""
     return re.sub(r'\s*\((?:[A-Z]{1,2}-\d+[a-z]?(?:, )?)+\)', '', problem).strip()
@@ -50,19 +60,33 @@ def make(spec: dict, *, R, grade, pictures: list[str], problems: list[dict], bri
         for ref in dict.fromkeys(S.refs(S.shown(s))):
             pages.setdefault(ref, []).append(i)
 
+    behind: dict[str, set] = {}
+    points = {d['id']: d for d in spec.get('data_points', [])}
+
+    def trace(ref: str, page: int, seen: frozenset) -> None:  # the numbers a shown one is worked out from
+        for i in points.get(ref, {}).get('derived_from') or []:
+            if i not in seen:
+                behind.setdefault(i, set()).add(page)
+                trace(i, page, seen | {i})
+    for ref, on in pages.items():
+        for page in on:
+            trace(ref, page, frozenset({ref}))
+
     numbers = []
     for d in spec.get('data_points', []):
         src = sources.get(d.get('source_id'), {})
         letter, why = grade.grade(model, d['id'], key)
         kind = 'estimate' if d.get('estimate') else {'web': 'web', 'user_provided': 'yours', 'derived': 'calculated'}.get(src.get('kind'), 'yours')
         numbers.append(S.drop_empty({
-            'id': d['id'], 'label': d.get('label', ''), 'text': R.dp_fmt(model, {'data_ref': d['id']}) + (f' {d["unit"]}' if re.fullmatch(r'[A-Za-z][\w /-]*', str(d.get('unit', ''))) and d['unit'] not in ('x', 'pp', 'k', 'K', 'M', 'B', 'bn') else ''),
-            'period': d.get('period'), 'kind': kind, 'grade': letter, 'why': why, 'pages': pages.get(d['id'], []), 'key': d['id'] in key,
+            'id': d['id'], 'label': d.get('label', ''), 'text': with_unit(R.dp_fmt(model, {'data_ref': d['id']}), str(d.get('unit', ''))),
+            'period': d.get('period'), 'kind': kind, 'grade': letter, 'why': why, 'pages': pages.get(d['id'], []), 'behind': sorted(behind.get(d['id'], set()) - set(pages.get(d['id'], []))) or None, 'key': d['id'] in key,
             'source': src.get('name'), 'publisher': src.get('publisher'), 'url': src.get('url') if str(src.get('url', '')).startswith(('http://', 'https://')) else None,
             'site': urlsplit(src['url']).netloc.removeprefix('www.') if src.get('url') else None, 'published': src.get('published'),
             'excerpt': d.get('excerpt'), 'locator': d.get('locator'), 'formula': d.get('formula'), 'assumptions': d.get('assumptions'),
             'checked': (d.get('verified') or {}).get('result'),
         }))
+
+    numbers.sort(key=lambda x: (not x['pages'], (x['pages'] or x.get('behind') or [999])[0]))
 
     slides, gaps = [], []
     for i, s in enumerate(slides_in, start=1):
@@ -96,11 +120,18 @@ def make(spec: dict, *, R, grade, pictures: list[str], problems: list[dict], bri
         'counts': {'slides': len(slides), 'content': len(content), 'numbers': len(on_slides), 'sourced': sum(1 for x in on_slides if x['kind'] in ('web', 'yours')),
                    'calculated': sum(1 for x in on_slides if x['kind'] == 'calculated'), 'estimates': sum(1 for x in on_slides if x['kind'] == 'estimate'), 'gaps': len(gaps),
                    'sources': len({x['source'] for x in numbers if x['kind'] in ('web', 'yours') and x.get('source')}),
-                   'checked': sum(1 for x in on_slides if x.get('checked') == 'match'), 'web': sum(1 for x in on_slides if x['kind'] == 'web')},
-        'audit': audit(spec.get('decision_audit')),
+                   'checked': sum(1 for x in numbers if x.get('checked') == 'match'), 'web': sum(1 for x in numbers if x['kind'] == 'web'),
+                   'figures': sum(1 for x in numbers if x['kind'] in ('web', 'yours'))},
+        'audit': audit(spec.get('decision_audit')), 'kept': kept(spec, page_of, {x['id']: x for x in numbers}),
         'problems': [tidy(p['text']) for p in problems if p['level'] == 'fix'],
         'files': files, 'pages': page_of, 'built': state.get('built'), 'undo': state.get('undo'),
     }
+
+
+def line(text) -> str:
+    """One sentence, as it stands on its own."""
+    text = str(text or '').strip()
+    return text if not text else text[0].upper() + text[1:] + ('' if text[-1] in '.!?' else '.')
 
 
 def audit(a: dict | None) -> dict | None:
@@ -109,8 +140,21 @@ def audit(a: dict | None) -> dict | None:
         return None
     fail, cases = a.get('failure_threshold') or {}, a.get('cases') or {}
     return {
-        'breaks': S.drop_empty({'driver': fail.get('driver'), 'threshold': fail.get('threshold')}),
-        'other': [{'option': x.get('option', ''), 'verdict': x.get('verdict', ''), 'why': x.get('why', '')} for x in a.get('alternatives', [])],
-        'base': cases.get('base', ''), 'stress': cases.get('stress', ''), 'holds': cases.get('holds_in_stress'),
-        'gates': [{'metric': g.get('metric', ''), 'threshold': g.get('threshold', ''), 'when': g.get('when', ''), 'response': g.get('response', '')} for g in a.get('gates', [])],
+        'breaks': f'{line(fail.get("driver")).rstrip(".")}: {fail.get("threshold", "")}'.strip(': ') if fail.get('driver') else '',
+        'other': [{'option': str(x.get('option', '')).rstrip('.'), 'verdict': x.get('verdict', ''), 'why': line(x.get('why'))} for x in a.get('alternatives', [])],
+        'base': line(cases.get('base')), 'stress': line(cases.get('stress')), 'holds': cases.get('holds_in_stress'),
+        'gates': [{'metric': line(g.get('metric')).rstrip('.'), 'threshold': g.get('threshold', ''), 'when': line(g.get('when')).rstrip('.'), 'response': g.get('response', '')} for g in a.get('gates', [])],
+    }
+
+
+def kept(spec: dict, page_of: dict, numbers: dict) -> dict | None:
+    """For a finished analysis put on slides: what was corrected in it, and which numbers rest on nothing but it."""
+    c = spec.get('compile')
+    if not c:
+        return None
+    pages = lambda ids: sorted({page_of[i] for i in ids or [] if i in page_of})  # noqa: E731
+    return {
+        'units': len(c.get('units', [])),
+        'corrected': [{'where': str(x.get('source_loc', '')), 'was': str(x.get('was', '')), 'now': str(x.get('now', '')), 'why': line(x.get('why')), 'pages': pages(x.get('affects'))} for x in c.get('corrections') or []],
+        'unproven': [{'text': n['text'], 'label': n['label'], 'pages': n['pages'], 'key': bool(x.get('critical'))} for x in c.get('untraceable') or [] if (n := numbers.get(x.get('data_point_id')))],
     }

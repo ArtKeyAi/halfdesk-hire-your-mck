@@ -120,7 +120,7 @@ export function NewDeck({ kind, onKind, onStarted }: { kind: Kind; onKind: (kind
               <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-bg-emphasis"><UploadIcon /></span>
               <span className="min-w-0">
                 <span className="block text-body font-medium">{over ? 'Let go to add them' : 'Drop files here, or click to choose'}</span>
-                <span className="block text-body text-fg-secondary">PDF, Word, PowerPoint, Excel, CSV or text. They stay on this computer.</span>
+                <span className="block text-body text-fg-secondary">PDF, Word, PowerPoint, Excel, CSV or text. The AI you connected reads them.</span>
               </span>
             </button>
             {files.length > 0 && (

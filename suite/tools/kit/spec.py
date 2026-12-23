@@ -11,7 +11,7 @@ THEMES = ('navy', 'crimson', 'forest', 'mono', 'vivid', 'slate', 'terracotta')
 BY_ID = ('slides', 'data_points', 'sources', 'inputs')
 WHOLE = ('sections', 'issue_tree', 'mode')
 MERGED = ('meta', 'storyline', 'problem', 'decision_audit', 'compile')
-TOP = {*BY_ID, *WHOLE, *MERGED, 'spec_version', 'qa', 'remove', 'order'}
+TOP = {*BY_ID, *WHOLE, *MERGED, 'spec_version', 'qa', 'remove', 'order', 'summary'}
 SHOWN = ('lead_message', 'layout', 'body', 'callout', 'basis', 'basis_line', 'so_what', 'footnotes', 'unit_line')
 MODES = {'full': 'deck_detailed', 'deep': 'deck_deep', 'storyline': 'deck_flow', 'slide': 'single_slide', 'compile': 'deck_detailed'}
 
@@ -152,6 +152,11 @@ def merge(spec: dict, changes: dict) -> dict:
                 old = {k: v for k, v in old.items() if k != 'verified'}
             rows[row['id']] = drop_empty({**old, **row})
         out[key] = list(rows.values())
+    lines = {item['id']: item for item in out.get('storyline', {}).get('exec_summary', []) if isinstance(item, dict) and item.get('id')}
+    for row in changes.get('summary') or []:  # one line of the summary, the others stay
+        if not isinstance(row, dict) or str(row.get('id')) not in lines:
+            raise BadChanges(f'"summary" changes lines by id, and the ids are {", ".join(lines) or "none yet"}. Nothing was changed.')
+        lines[str(row['id'])].update({k: v for k, v in row.items() if k != 'id'})
     gone = {str(i) for i in changes.get('remove') or []}
     if gone:
         for key in BY_ID:
@@ -230,6 +235,10 @@ def fill(spec: dict, brief: dict, settings: dict) -> dict:
         meta['theme'] = brief.get('theme') if brief.get('theme') in THEMES else 'navy'
     story = spec.setdefault('storyline', {})
     story.setdefault('governing_thought', meta['title'])
+    if not story.get('exec_summary') and kind == 'slide':  # one slide has no summary page, but the spec wants its message as a line
+        story['exec_summary'] = [{'id': '1', 'text': story['governing_thought']}]
+        for sec in spec.get('sections', []):
+            sec['exec_item_id'] = '1'
     summary = story.setdefault('exec_summary', [])
     for i, item in enumerate(summary, start=1):
         if isinstance(item, str):
@@ -302,12 +311,12 @@ def fill(spec: dict, brief: dict, settings: dict) -> dict:
                 group = 4
             return group, rank.get(s.get('section_id'), 99) if group == 3 else 0, opens.get(s['role'], 1)
         slides.sort(key=place)
-        for item in summary:
-            mine = [s['id'] for s in slides if s['role'] == 'content' and any(sec['id'] == s.get('section_id') and sec['exec_item_id'] == item['id'] for sec in sections)]
-            item['supports'] = mine
-            for sub in item['sub_points']:
-                if str(sub.get('slide_id')) not in {s['id'] for s in slides}:
-                    sub.pop('slide_id', None)
+    for item in summary:
+        mine = [s['id'] for s in slides if s['role'] == 'content' and any(sec['id'] == s.get('section_id') and sec['exec_item_id'] == item['id'] for sec in sections)]
+        item['supports'] = mine
+        for sub in item['sub_points']:
+            if str(sub.get('slide_id')) not in {s['id'] for s in slides}:
+                sub.pop('slide_id', None)
 
     # Numbers: the first slide that shows each one, and today as the day a page was opened.
     first_on: dict[str, str] = {}

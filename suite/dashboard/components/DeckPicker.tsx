@@ -7,13 +7,13 @@ function Name({ entry }: { entry: Entry }) {
   return <>{deck?.title ?? entry.id}</>;
 }
 
-/** The deck a page is about, as a quiet control in its header. */
-export function DeckPicker({ entry, decks, onChoose }: { entry: Entry; decks: Entry[]; onChoose: (id: string) => void }) {
-  if (decks.length < 2) return null;
+/** A page's title that is also the choice of deck. With one deck, just its name. */
+export function DeckPicker({ title, entry, decks, onChoose }: { title: string; entry: Entry; decks: Entry[]; onChoose: (id: string) => void }) {
+  if (decks.length < 2) return <>{title}</>;
   return (
     <Select value={entry.id} onValueChange={onChoose}>
-      <SelectTrigger aria-label="Deck" style={{ width: 240 }}>
-        <SelectValue />
+      <SelectTrigger aria-label="Deck" className="text-title font-semibold" style={{ border: 'none', padding: 0, height: 28, width: 'auto', maxWidth: '100%', gap: 8, background: 'none' }}>
+        <SelectValue>{title}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         {decks.map((deck) => (

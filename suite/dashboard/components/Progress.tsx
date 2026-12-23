@@ -37,6 +37,7 @@ export function Progress({ run, onOpen }: { run: RunInfo; onOpen?: (id: string) 
   const now = useNow(true);
   const [stopping, setStopping] = useState(false);
   const { steps, at: step } = where(run, deck, brief?.straight === true);
+  const title = run.workflow === 'new-deck' && brief?.straight === true ? (deck?.kind === 'slide' ? 'Making the slide' : 'Making the deck') : (TITLES[run.workflow ?? ''] ?? 'Working');
   const small = run.workflow === 'change-slide' || run.workflow === 'change-deck' || run.workflow === 'fill-gaps';
   const fresh = doing?.text && doing.at && Number(new Date(doing.at)) > run.startedAt ? doing.text : null;
   const reading = fresh?.startsWith('Reading') ? fresh : null;
@@ -44,11 +45,11 @@ export function Progress({ run, onOpen }: { run: RunInfo; onOpen?: (id: string) 
   const face = deck ? faceOf(deck) : undefined;
   const asked = String(run.inputs?.request ?? '');
   return (
-    <section aria-label={TITLES[run.workflow ?? ''] ?? 'Working'} className="flex flex-col gap-4 rounded-md border border-border p-4">
+    <section aria-label={title} className="flex flex-col gap-4 rounded-md border border-border p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex flex-wrap items-baseline gap-2">
-            <span className="text-title-sm">{TITLES[run.workflow ?? ''] ?? 'Working'}</span>
+            <span className="text-title-sm">{title}</span>
             <span className="text-caption tabular-nums text-fg-secondary">{formatDuration(now - run.startedAt)}</span>
           </p>
           <p className="mt-1 truncate text-body text-fg-secondary" title={deck?.title}>{asked ? `“${asked}”` : (deck?.title ?? '')}</p>

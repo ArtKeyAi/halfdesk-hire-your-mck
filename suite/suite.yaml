@@ -88,7 +88,7 @@ actions:
     timeout: 60
   deck-build:
     title: Build the deck
-    description: "The one way to write a deck. Takes changes as JSON by id (meta, storyline, sections, slides, data_points, sources, decision_audit, remove, order), checks them, draws the .pptx, the workbook and the pictures, and answers with what to fix. final true also opens every source again and ends the work."
+    description: "The one way to write a deck. Takes changes as JSON by id (meta, storyline, summary, sections, slides, data_points, sources, decision_audit, compile, problem, issue_tree, remove, order), checks them, draws the .pptx, the workbook and the pictures, and answers with what to fix. final true also opens every source again and ends the work."
     run: tools/deck.py
     args: [build, '{{inputs.deck}}', '{{inputs.changes}}', '{{inputs.final}}']
     inputs:
@@ -177,9 +177,9 @@ workflows:
     inputs:
       deck: { type: text, title: Deck, required: true }
     instructions: >-
-      Write the deck's storyline, as "The storyline" in AGENTS.md says. The brief is decks/<deck>/brief.json. When it has
-      "straight": true, go on with "The slides" in the same run and finish the deck. Otherwise stop there: the person
-      reads the titles first.
+      Start with the brief, decks/<deck>/brief.json. For kind full, storyline and deep, write the storyline as AGENTS.md
+      says; when the brief has "straight": true, go on in the same run and finish the deck, otherwise stop there: the
+      person reads the titles first. For kind slide and compile, follow their own part of AGENTS.md to the finished slides.
     tier: strong
   build-deck:
     title: Build the deck
@@ -199,7 +199,7 @@ workflows:
       slide: { type: text, title: Slide, required: true }
       request: { type: longText, title: What to change, required: true }
     instructions: >-
-      Change only this slide, as "One slide" in AGENTS.md says. Do what the request says, and nothing else.
+      Change only this slide, as "A change to one slide" in AGENTS.md says. Do what the request says, and nothing else.
     tier: strong
   change-deck:
     title: Change the deck

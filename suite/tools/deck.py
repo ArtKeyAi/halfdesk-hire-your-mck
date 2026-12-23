@@ -70,7 +70,25 @@ def save(path: Path, data, indent=None) -> None:
             time.sleep(0.05)
 
 
+LOGGED = ('build', 'read', 'slide', 'types', 'edit', 'theme', 'undo')
+
+
+def log(data: dict) -> None:
+    """What was asked of a deck and what came of it, in log.jsonl beside it: the last 200 calls, for finding out why."""
+    name, *args = sys.argv[1:] or ['']
+    deck = args[0].strip().removeprefix('decks/') if args else ''
+    if name not in LOGGED or not NAME.match(deck) or not (DECKS / deck).is_dir():
+        return
+    with contextlib.suppress(OSError):
+        path = DECKS / deck / 'log.jsonl'
+        lines = path.read_text(encoding='utf-8').splitlines()[-199:] if path.exists() else []
+        said = {k: data[k] for k in ('ok', 'problem', 'fix', 'weigh', 'stage', 'sources_checked', 'seconds') if k in data}
+        lines.append(json.dumps({'at': now(), 'do': name, 'with': [a[:400] for a in args[1:]], **said}, ensure_ascii=False))
+        path.write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
+
+
 def answer(data: dict, summary: str) -> int:
+    log(data)
     text = json.dumps(data, ensure_ascii=False)
     out = os.environ.get('HALFDESK_OUTPUT')
     if out:
@@ -393,7 +411,9 @@ def cmd_slide(deck: str, slide: str) -> int:
     sources = {d.get('source_id') for d in mine}
     return answer({'ok': True, 'slide': S.short_form(row), 'data_points': mine, 'sources': [s for s in spec.get('sources', []) if s['id'] in sources],
                    'page': pages.get(row['id']), 'notes': next((s.get('notes') for s in seen.get('slides', []) if s['id'] == row['id']), None) or [],
-                   'governing_thought': spec.get('storyline', {}).get('governing_thought'), 'titles': [f'{s["id"]}: {s["title"]}' for s in seen.get('slides', []) if s['role'] in ('content', 'backup')]},
+                   'governing_thought': spec.get('storyline', {}).get('governing_thought'),
+                   'summary': [{k: item[k] for k in ('id', 'text', 'sub_points') if k in item} for item in spec.get('storyline', {}).get('exec_summary', []) if row['id'] in item.get('supports', [])],
+                   'titles': [f'{s["id"]}: {s["title"]}' for s in seen.get('slides', []) if s['role'] in ('content', 'backup')]},
                   f'Slide {row["id"]}')
 
 

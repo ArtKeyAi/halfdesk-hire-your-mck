@@ -74,7 +74,7 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
 
   if (proof.length === 0)
     return (
-      <Page title={deck.title} description="The storyline shows up here as soon as it’s written." actions={<DeckPicker entry={entry} decks={decks} onChoose={onChoose} />}>
+      <Page title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />} description="The storyline shows up here as soon as it’s written.">
         {runs.map((run) => <Progress key={run.id} run={run} />)}
         {!locked && (
           <Notice tone="neutral">
@@ -86,11 +86,10 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
     );
   return (
     <Page
-      title={deck.title}
+      title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />}
       description={waiting ? 'Read only the titles. If they make the case, build the deck. If not, this is the cheapest moment to change it.' : 'The argument, title by title. Edit any line: the slides are drawn again in a few seconds.'}
       actions={
         <>
-          <DeckPicker entry={entry} decks={decks} onChoose={onChoose} />
           <Back deck={deck} entry={entry} />
           {canBuild && <LoadingButton variant="primary" loading={busy === 'build'} disabled={busy !== null} onClick={() => void press('build')}>Build the deck</LoadingButton>}
         </>
@@ -178,6 +177,8 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
           </span>
         </div>
       )}
+      {deck.kept && <Differences deck={deck} />}
+      {deck.audit && <Tested deck={deck} />}
       <Section title="Change the story">
         <Ask
           deck={entry.id}
@@ -189,7 +190,6 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
           hint={waiting ? 'Usually around a minute at this stage.' : 'Slides that don’t change stay as they are.'}
         />
       </Section>
-      {deck.audit && <Tested deck={deck} />}
     </Page>
   );
 }
@@ -261,6 +261,36 @@ function Needs({ deck, slide }: { deck: Deck; slide: Slide }) {
   );
 }
 
+const on = (pages: number[]) => (pages.length === 0 ? '' : pages.length === 1 ? `Page ${pages[0]}` : `Pages ${pages.join(', ')}`);
+
+/** A finished analysis on slides: every place where the deck says something else than it did, and what nobody could check. */
+function Differences({ deck }: { deck: Deck }) {
+  const { corrected, unproven } = deck.kept!;
+  return (
+    <Section title="Differences from your analysis" description={corrected.length === 0 ? 'No slips were found in it.' : 'What the deck corrects, and why.'}>
+      {corrected.length > 0 && (
+        <ul className="divide-y divide-border rounded-md border border-border">
+          {corrected.map((item) => (
+            <li key={`${item.where}${item.was}`} className="px-4 py-3 text-body">
+              <p className="text-pretty">
+                <span className="text-fg-secondary" style={{ textDecoration: 'line-through' }}>{item.was}</span> <span className="font-medium">{item.now}</span>
+              </p>
+              <p className="mt-0.5 text-pretty text-fg-secondary">{item.why}</p>
+              <p className="mt-0.5 text-caption text-fg-tertiary">{[item.where, on(item.pages)].filter(Boolean).join(' · ')}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {unproven.length > 0 && (
+        <div className="mt-4 text-body">
+          <p className="font-medium">{unproven.length === 1 ? 'One number rests on your analysis alone' : `${unproven.length} numbers rest on your analysis alone`}</p>
+          <p className="mt-0.5 text-pretty text-fg-secondary">{`Nothing else in your material backs them up: ${unproven.slice(0, 8).map((item) => `${item.text} (${item.label.charAt(0).toLowerCase()}${item.label.slice(1)})`).join(', ')}${unproven.length > 8 ? `, and ${unproven.length - 8} more` : ''}.`}</p>
+        </div>
+      )}
+    </Section>
+  );
+}
+
 /** What the answer hangs on: tested before the slides were written, and shown so nobody is surprised in the room. */
 function Tested({ deck }: { deck: Deck }) {
   const audit = deck.audit!;
@@ -268,10 +298,10 @@ function Tested({ deck }: { deck: Deck }) {
     <Section title="Questions you’ll be asked" description="The answer was tested against these before the slides were written.">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <dl className="flex flex-col gap-4 text-body">
-          {audit.breaks.driver && (
+          {audit.breaks && (
             <div>
               <dt className="font-medium">When would this be wrong?</dt>
-              <dd className="mt-0.5 text-pretty text-fg-secondary">{`${audit.breaks.driver}: ${audit.breaks.threshold ?? ''}`}</dd>
+              <dd className="mt-0.5 text-pretty text-fg-secondary">{audit.breaks}</dd>
             </div>
           )}
           {(audit.base || audit.stress) && (
@@ -294,8 +324,8 @@ function Tested({ deck }: { deck: Deck }) {
             <ul className="mt-2 divide-y divide-border rounded-md border border-border">
               {audit.gates.map((gate) => (
                 <li key={gate.metric} className="px-4 py-3">
-                  <p className="text-pretty">{`${gate.metric.charAt(0).toUpperCase()}${gate.metric.slice(1)}: ${gate.threshold}`}</p>
-                  <p className="mt-0.5 text-pretty text-fg-secondary">{`${gate.when.charAt(0).toUpperCase()}${gate.when.slice(1)}: ${gate.response}`}</p>
+                  <p className="text-pretty">{`${gate.metric}: ${gate.threshold}`}</p>
+                  <p className="mt-0.5 text-pretty text-fg-secondary">{`${gate.when}: ${gate.response}`}</p>
                 </li>
               ))}
             </ul>

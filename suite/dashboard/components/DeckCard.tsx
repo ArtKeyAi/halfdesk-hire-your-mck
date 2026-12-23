@@ -49,13 +49,13 @@ export function DeckCard({ entry, onOpen }: { entry: Entry; onOpen: (deck: Deck)
             <span className="inline-flex items-center gap-1.5">
               <StatusDot tone={state.tone} /> {state.word}
             </span>
-            {!entry.sample && <span className="shrink-0 text-fg-tertiary">{formatAgo(entry.modifiedAt)}</span>}
+            {!entry.sample && <span className="shrink-0 text-fg-tertiary" style={{ paddingRight: working ? 0 : 32 }}>{formatAgo(entry.modifiedAt)}</span>}
           </span>
         </span>
       </button>
       {!entry.sample && !working && (
-        <span className="absolute" style={{ top: 8, right: 8 }}>
-          <Button size="sm" aria-label={`Remove ${deck.title}`} title="Remove" onClick={() => setRemoving(true)}>
+        <span className="absolute" style={{ bottom: 11, right: 10 }}>
+          <Button size="sm" variant="ghost" aria-label={`Remove ${deck.title}`} title="Remove" onClick={() => setRemoving(true)}>
             <XIcon />
           </Button>
         </span>

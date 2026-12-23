@@ -51,11 +51,10 @@ function Book({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: En
   };
   return (
     <Page
-      title={deck.title}
+      title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />}
       description="Every number on the slides, where it comes from, and what still has to be found."
       actions={
         <>
-          <DeckPicker entry={entry} decks={decks} onChoose={onChoose} />
           {book && <ExportButton name={`${fileName(deck.title)} sources.xlsx`} from={`${entry.folder}/${book}`}>Save the workbook</ExportButton>}
           {book && <Button onClick={() => openFile({ path: `${entry.folder}/${book}` }).catch(() => setError('No program on this computer opens Excel files. Save the workbook and open it in Excel, Numbers or Google Sheets.'))}>Open in Excel</Button>}
         </>
@@ -64,7 +63,7 @@ function Book({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: En
       {runs.map((run) => <Progress key={run.id} run={run} />)}
       {error && <Notice tone="failed">{error}</Notice>}
       <Metrics>
-        <Metric label="Numbers on slides" value={formatCount(counts.numbers)} hint={`${formatCount(counts.sourced)} from ${counts.sources === 1 ? '1 source' : `${formatCount(counts.sources)} sources`}`} />
+        <Metric label="Numbers on slides" value={formatCount(counts.numbers)} hint={counts.figures > 0 ? `Built on ${formatCount(counts.figures)} figures from ${counts.sources === 1 ? '1 source' : `${formatCount(counts.sources)} sources`}` : 'None yet'} />
         <Metric label="Found on their page" value={counts.web ? `${formatCount(counts.checked)} of ${formatCount(counts.web)}` : '–'} hint={counts.web ? 'Looked up a second time' : 'No numbers from the web'} />
         <Metric label="Worked out" value={formatCount(counts.calculated + counts.estimates)} hint={counts.estimates > 0 ? `${formatCount(counts.estimates)} of them estimates` : 'With a live Excel formula'} />
         <Metric label="Still open" value={<span className="inline-flex items-center gap-2">{formatCount(counts.gaps)}{counts.gaps > 0 && <StatusDot tone="waiting" />}</span>} hint={counts.gaps > 0 ? 'Shown as “?” on the slides' : 'No “?” left on a slide'} />
@@ -88,7 +87,7 @@ function Book({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: En
             { key: 'label', title: 'What it is', value: (figure) => figure.label, render: (figure) => <>{figure.label}{figure.period ? <span className="text-fg-tertiary">{`, ${figure.period}`}</span> : null}</> },
             { key: 'source', title: 'Where from', value: (figure) => figure.source ?? '', render: (figure) => (figure.kind === 'web' || figure.kind === 'yours' ? (figure.publisher ?? figure.source ?? '–') : KIND[figure.kind]) },
             { key: 'state', title: 'Checked', width: '170px', value: (figure) => trust(figure).word, render: (figure) => <span className="inline-flex items-center gap-1.5"><StatusDot tone={trust(figure).tone} /> {trust(figure).word}</span> },
-            { key: 'page', title: 'Page', width: '80px', numeric: true, value: (figure) => figure.pages[0] ?? 999, render: (figure) => (figure.pages.length ? figure.pages.slice(0, 3).join(', ') : '–') },
+            { key: 'page', title: 'Page', width: '96px', numeric: true, value: (figure) => figure.pages[0] ?? 100 + (figure.behind?.[0] ?? 900), render: (figure) => (figure.pages.length ? figure.pages.slice(0, 3).join(', ') : figure.behind ? <span className="text-fg-tertiary" title={`Used to work out a number on page ${figure.behind[0]}`}>{`behind ${figure.behind[0]}`}</span> : '–') },
           ]}
         />
       </Section>

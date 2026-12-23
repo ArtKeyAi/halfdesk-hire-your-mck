@@ -1,0 +1,47 @@
+# Hire your McK
+
+Say what has to be decided and get the deck: a storyline that makes the case, editable PowerPoint charts, and an Excel workbook that
+traces every number to its source. An AI Suite for [Halfdesk](https://halfdesk.io).
+
+The method is the [hire-your-mck](https://github.com/brianlee0113/hire-your-mck) skill by Brian Dongwoo Lee (MIT). This suite puts a
+desktop app around it.
+
+## Pages
+
+| Page | What you do there |
+|---|---|
+| **Decks** | Every deck with where it stands, and what is being worked on now. A finished sample is there from the start. |
+| **New deck** | What you need (a full deck, a finished analysis restyled, a storyline, one slide or a deep deck), the question, your files, who it's for, and the look. |
+| **Storyline** | The argument, title by title. Edit any line, move or remove slides, then build the deck. Below it: the questions you'll be asked, and what was found wrong in an analysis you gave. |
+| **Slides** | Every slide as a picture, with the numbers on it and where they come from. Ask for a change to one slide, switch the look, present, or open it in PowerPoint. |
+| **Sources** | Every number: its source, the quoted words, how it's worked out, and what still has to be found. |
+| **Settings** | Your company, a line for the cover, the look new decks start with. |
+
+## What it needs
+
+- **Python 3.10 or newer.** The packages it uses (about 60 MB) go in their own folder, `~/.hire-your-mck`, on first use.
+- **An AI that can search the web**, connected in Halfdesk. A deck is hard work for a model, so pick a strong one. It has been tested with
+  Claude Code only.
+- **PowerPoint only to edit a deck.** Making, previewing and presenting one works without it. The files are ordinary `.pptx` and `.xlsx`.
+
+## What to expect
+
+- One test deck, 11 slides on public data: the storyline took 1 minute 21 seconds, the finished deck 9 minutes more. A change to one slide
+  took 48 seconds. Switching the look, or editing titles yourself, takes about 3 seconds and uses no AI.
+- A number from the web is looked up on its page a second time before the deck is finished. That shows the words are there. It doesn't show
+  that the source is right, so read the key ones yourself.
+- A number nobody could find stays a "?" on the slide, or becomes an estimate that says how it was worked out.
+- The previews are drawn from the `.pptx` itself. Small differences in line breaks are possible in PowerPoint.
+
+## Where your files go
+
+Decks, files and settings stay in the suite's folder on your computer. Your AI provider gets what your agent reads, under your own account and
+its terms. When it searches the web, the search words go to the search service it uses. The agent is told never to put your own numbers or names
+in a search.
+
+## Licence
+
+Two parts, two licences: the skill is MIT, and the app around it is Apache-2.0. `THIRD_PARTY.md` says which files are which.
+
+*Not affiliated with or endorsed by McKinsey & Company. "McKinsey-style" describes a style of slide writing; the design, themes and code are
+original.*

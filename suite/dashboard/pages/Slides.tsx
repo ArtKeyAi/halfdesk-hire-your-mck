@@ -53,7 +53,7 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
 
   if (!slide)
     return (
-      <Page title={deck.title} actions={<DeckPicker entry={entry} decks={decks} onChoose={onChoose} />}>
+      <Page title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />}>
         {runs.map((run) => <Progress key={run.id} run={run} />)}
         {runs.length === 0 && <Notice tone="neutral">The slides show up here once the storyline is written.</Notice>}
       </Page>
@@ -65,11 +65,10 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
   };
   return (
     <Page
-      title={deck.title}
+      title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />}
       description={deck.stage === 'storyline' ? 'The storyline as slides: each box still has to be filled.' : deck.subtitle || undefined}
       actions={
         <>
-          <DeckPicker entry={entry} decks={decks} onChoose={onChoose} />
           <Back deck={deck} entry={entry} />
           <LookButton deck={deck} entry={entry} locked={runs.length > 0} />
           <Button onClick={() => setPresenting(true)}><PlayIcon /> Present</Button>
@@ -155,7 +154,7 @@ function Numbers({ deck, slide, onShow }: { deck: Deck; slide: Slide; onShow: (f
           {mine.map((figure) => (
             <li key={figure.id}>
               <button type="button" onClick={() => onShow(figure)} className="flex w-full items-baseline gap-3 px-3 py-2 text-left hover:bg-bg-subtle transition-colors duration-120">
-                <span className="shrink-0 text-body font-medium tabular-nums" style={{ minWidth: 56 }}>{figure.text}</span>
+                <span className="shrink-0 text-body font-medium tabular-nums" style={{ minWidth: 72 }}>{figure.text}</span>
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 text-body" title={figure.label}>{figure.label}</span>
                   <span className="mt-0.5 flex items-center gap-1.5 text-caption text-fg-secondary"><StatusDot tone={trust(figure).tone} /> <span className="truncate">{figure.kind === 'web' ? (figure.site ?? figure.source) : KIND[figure.kind]}</span></span>

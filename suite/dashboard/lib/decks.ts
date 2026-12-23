@@ -27,6 +27,8 @@ export type Figure = {
   grade: string;
   why: string;
   pages: number[];
+  /** Pages whose numbers are worked out from this one. */
+  behind?: number[];
   key: boolean;
   source?: string;
   publisher?: string;
@@ -41,12 +43,17 @@ export type Figure = {
 };
 export type Gap = { page: number; slide: string; what: string; where?: string[]; chart?: string };
 export type Audit = {
-  breaks: { driver?: string; threshold?: string };
+  breaks: string;
   other: { option: string; verdict: string; why: string }[];
   base: string;
   stress: string;
   holds?: boolean;
   gates: { metric: string; threshold: string; when: string; response: string }[];
+};
+export type Kept = {
+  units: number;
+  corrected: { where: string; was: string; now: string; why: string; pages: number[] }[];
+  unproven: { text: string; label: string; pages: number[]; key: boolean }[];
 };
 export type Deck = {
   title: string;
@@ -64,8 +71,9 @@ export type Deck = {
   slides: Slide[];
   numbers: Figure[];
   gaps: Gap[];
-  counts: { slides: number; content: number; numbers: number; sourced: number; calculated: number; estimates: number; gaps: number; sources: number; checked: number; web: number };
+  counts: { slides: number; content: number; numbers: number; sourced: number; calculated: number; estimates: number; gaps: number; sources: number; checked: number; web: number; figures: number };
   audit: Audit | null;
+  kept: Kept | null;
   problems: string[];
   files: { pptx?: string; xlsx?: string };
   built?: string;
@@ -77,7 +85,7 @@ type Loose = Record<string, unknown>;
 const isObject = (value: unknown): value is Loose => typeof value === 'object' && value !== null && !Array.isArray(value);
 const list = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value.filter(isObject) as T[]) : []);
 const text = (value: unknown, or = ''): string => (typeof value === 'string' ? value : or);
-const NONE = { slides: 0, content: 0, numbers: 0, sourced: 0, calculated: 0, estimates: 0, gaps: 0, sources: 0, checked: 0, web: 0 };
+const NONE = { slides: 0, content: 0, numbers: 0, sourced: 0, calculated: 0, estimates: 0, gaps: 0, sources: 0, checked: 0, web: 0, figures: 0 };
 
 /** view.json is written by a tool while the pages read it: whatever is missing leaves out a line, never a page. */
 export function asDeck(raw: unknown): Deck | undefined {
@@ -100,7 +108,8 @@ export function asDeck(raw: unknown): Deck | undefined {
     numbers: list<Figure>(raw.numbers).map((figure) => ({ ...figure, pages: figure.pages ?? [] })),
     gaps: list(raw.gaps),
     counts: { ...NONE, ...(isObject(raw.counts) ? raw.counts : {}) },
-    audit: audit ? { breaks: isObject(audit.breaks) ? audit.breaks : {}, other: list(audit.other), base: text(audit.base), stress: text(audit.stress), ...(typeof audit.holds === 'boolean' ? { holds: audit.holds } : {}), gates: list(audit.gates) } : null,
+    audit: audit ? { breaks: text(audit.breaks), other: list(audit.other), base: text(audit.base), stress: text(audit.stress), ...(typeof audit.holds === 'boolean' ? { holds: audit.holds } : {}), gates: list(audit.gates) } : null,
+    kept: isObject(raw.kept) ? { units: Number(raw.kept.units) || 0, corrected: list(raw.kept.corrected), unproven: list(raw.kept.unproven) } : null,
     problems: Array.isArray(raw.problems) ? raw.problems.map(String) : [],
     files: isObject(raw.files) ? raw.files : {},
     ...(typeof raw.built === 'string' ? { built: raw.built } : {}),
