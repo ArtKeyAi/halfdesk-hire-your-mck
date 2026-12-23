@@ -57,6 +57,7 @@ The brief's `kind`: `full` (a deck with every number sourced), `storyline` (titl
 ```
 
 - 3 to 5 summary items, each one a section with 1 to 3 slides; 3 to 5 next steps.
+- The summary fits on one page at full size or it is refused. With 3 items: two lines each and two or three sub-points. With 4 or 5: one line each (95 characters) and two sub-points of 10 words at most. The answer: 25 words at most.
 - Titles: a judgment, 21 words at most, no period, in varied shapes; never "X, so Y" twice. Read alone and in order, they tell the story. Before the data is in, a title says what you expect to prove, without made-up numbers.
 - Choose slide types with the routing table in `archetypes.md`. No type more than three times. Charts first, few tables.
 - End on what to do: the last section holds the plan, the conditions and when to stop.

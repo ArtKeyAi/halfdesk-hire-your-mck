@@ -368,6 +368,8 @@ def cmd_build(deck: str, raw: str = '', final: str = 'false') -> int:
         seen, found, checked = rebuild(folder, spec, state, recheck=last)
     c = seen['counts']
     ghosts = seen['stage'] == 'storyline' or seen['kind'] == 'storyline'
+    if seen['stage'] == 'storyline':  # the answer is tested once there is data to test it with
+        found = [p for p in found if not p['rule'].startswith('DA')]
     told = say_found(found, ghosts)
     result = {'ok': True, 'deck': folder.name, 'stage': seen['stage'], 'slides': c['slides'], 'numbers': c['numbers'], **told,
               'open_numbers': [f'p. {g["page"]}: {g["what"]}' for g in seen['gaps']][:20] if not ghosts else [], 'seconds': round(time.time() - began, 1)}

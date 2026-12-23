@@ -13,6 +13,7 @@ WHOLE = ('sections', 'issue_tree', 'mode')
 MERGED = ('meta', 'storyline', 'problem', 'decision_audit', 'compile')
 TOP = {*BY_ID, *WHOLE, *MERGED, 'spec_version', 'qa', 'remove', 'order', 'summary'}
 SHOWN = ('lead_message', 'layout', 'body', 'callout', 'basis', 'basis_line', 'so_what', 'footnotes', 'unit_line')
+STICKER = 'ILLUSTRATIVE — DATA NEEDED'
 MODES = {'full': 'deck_detailed', 'deep': 'deck_deep', 'storyline': 'deck_flow', 'slide': 'single_slide', 'compile': 'deck_detailed'}
 
 
@@ -280,6 +281,10 @@ def fill(spec: dict, brief: dict, settings: dict) -> dict:
             s.pop('data_requirements', None)
         else:
             s['status'] = 'drafted' if s.get('body') and has else 'ghost'
+        if s['status'] == 'drafted':
+            s.setdefault('sticker', STICKER)
+        elif s.get('sticker') == STICKER:
+            s.pop('sticker')
         lead = s.get('lead_message')
         if isinstance(lead, dict) and s.get('body') and s['status'] != 'ghost':
             declare_numbers(s, points)
