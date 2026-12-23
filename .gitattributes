@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.pptx binary
+*.xlsx binary
+*.dsuite binary

@@ -1,0 +1,222 @@
+# Hire your McK: a brief becomes a consulting-style PowerPoint deck, with every number traced to its source.
+# The method is the hire-your-mck skill by Brian Dongwoo Lee (github.com/brianlee0113/hire-your-mck, MIT), kept as it is
+# in skills/. The dashboard and tools/ are Halfdesk's (Apache-2.0). See THIRD_PARTY.md.
+# Not affiliated with or endorsed by McKinsey & Company.
+name: Hire your McK
+description: Turns a decision or your research into a consulting-style PowerPoint deck, with a source for every number.
+version: 0.1.0
+author: Halfdesk
+license: Apache-2.0 AND MIT
+minTier: strong
+
+setup:
+  questions:
+    - { ask: "What is your company called? It goes on the cover.", saves: company }
+    - { ask: Which look should new decks start with?, choices: [Navy, Crimson, Forest, Mono, Vivid, Slate, Terracotta], default: Navy, saves: look }
+
+requirements:
+  notes: Python 3.10 or newer. The slide tools (about 60 MB) go in ~/.hire-your-mck on first use. You don't need PowerPoint to make or preview a deck, only to edit one.
+  tools:
+    - python
+  files:
+    - skills/hire-your-mck/SKILL.md
+    - skills/hire-your-mck/scripts/check.py
+    - skills/hire-your-mck/scripts/verify.py
+    - skills/hire-your-mck/scripts/render.py
+    - skills/hire-your-mck/scripts/storyline.schema.json
+    - skills/hire-your-mck/scripts/renderer/pptx_render.py
+    - skills/hire-your-mck/scripts/renderer/xlsx_render.py
+    - tools/deck.py
+    - tools/kit/env.py
+    - tools/kit/spec.py
+    - tools/kit/sources.py
+    - tools/kit/view.py
+    - tools/kit/preview.py
+
+parameters:
+  company:
+    type: text
+    title: Your company
+    description: Goes on the cover of new decks.
+    default: ''
+  look:
+    type: choice
+    title: Look of new decks
+    description: Colors and fonts. Any deck can switch later.
+    default: Navy
+    options: [Navy, Crimson, Forest, Mono, Vivid, Slate, Terracotta]
+  footer:
+    type: text
+    title: Line on the cover
+    description: Such as Confidential, or Draft for discussion.
+    default: ''
+  pause:
+    type: toggle
+    title: Show the storyline first
+    description: Stops after the storyline, so you can change titles before any research is done.
+    default: true
+
+inputs:
+  request:
+    type: longText
+    title: Request
+    description: "The deck you need, or what to change in one."
+    required: true
+
+actions:
+  check-tools:
+    title: Check the slide tools
+    description: Says whether the slide tools are ready on this computer.
+    run: tools/deck.py
+    args: [status]
+    quick: true
+    timeout: 30
+  prepare:
+    title: Get the slide tools ready
+    description: Puts the suite's own Python packages in ~/.hire-your-mck. Needed once.
+    run: tools/deck.py
+    args: [prepare]
+    timeout: 900
+  deck-start:
+    title: Start a deck
+    description: "Makes a new deck's folder. brief is JSON: name, kind (full, storyline, slide, compile or deep), brief, audience, theme, files, pasted. Answers with the deck's id."
+    run: tools/deck.py
+    args: [start, '{{inputs.brief}}']
+    inputs:
+      brief: { type: longText, title: Brief, required: true }
+    quick: true
+    timeout: 60
+  deck-build:
+    title: Build the deck
+    description: "The one way to write a deck. Takes changes as JSON by id (meta, storyline, sections, slides, data_points, sources, decision_audit, remove, order), checks them, draws the .pptx, the workbook and the pictures, and answers with what to fix. final true also opens every source again and ends the work."
+    run: tools/deck.py
+    args: [build, '{{inputs.deck}}', '{{inputs.changes}}', '{{inputs.final}}']
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+      changes: { type: longText, title: Changes }
+      final: { type: toggle, title: Final, default: false }
+    quick: true
+    timeout: 300
+  deck-read:
+    title: Read sources
+    description: "Opens up to 8 web pages, PDFs or spreadsheets, or files in inbox/, at once, and answers with their own words around what find names. Copy excerpts from here."
+    run: tools/deck.py
+    args: [read, '{{inputs.deck}}', '{{inputs.places}}', '{{inputs.find}}']
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+      places: { type: longText, title: Addresses or files, description: One on each line., required: true }
+      find: { type: text, title: Words to look for }
+    quick: true
+    timeout: 120
+  deck-slide:
+    title: Show one slide
+    description: One slide of a deck as JSON, with its numbers, its sources and what the check says about it.
+    run: tools/deck.py
+    args: [slide, '{{inputs.deck}}', '{{inputs.slide}}']
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+      slide: { type: text, title: Slide id or page, required: true }
+    quick: true
+    timeout: 60
+  slide-types:
+    title: Show slide types
+    description: "Finished examples of up to 6 slide types, such as waterfall-bridge or bar-table, to copy the shape of."
+    run: tools/deck.py
+    args: [types, '{{inputs.names}}']
+    inputs:
+      names: { type: text, title: Types, required: true }
+    quick: true
+    timeout: 60
+  deck-edit:
+    title: Save storyline edits
+    description: Saves titles, the answer, the summary and the order as typed on the Storyline page, and draws the deck again. No AI.
+    run: tools/deck.py
+    args: [edit, '{{inputs.deck}}', '{{inputs.edits}}']
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+      edits: { type: longText, title: Edits, required: true }
+    quick: true
+    timeout: 120
+  deck-look:
+    title: Switch look
+    description: Draws a deck again in another look. No AI, a few seconds.
+    run: tools/deck.py
+    args: [theme, '{{inputs.deck}}', '{{inputs.theme}}']
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+      theme: { type: choice, title: Look, options: [navy, crimson, forest, mono, vivid, slate, terracotta], default: navy }
+    quick: true
+    timeout: 120
+  deck-back:
+    title: Take back the last change
+    description: Swaps a deck with the version from before its last change. Doing it again swaps them back.
+    run: tools/deck.py
+    args: [undo, '{{inputs.deck}}']
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+    quick: true
+    timeout: 120
+  deck-remove:
+    title: Remove a deck
+    description: Moves a deck to the trash/ folder of this suite. Nothing is deleted.
+    run: tools/deck.py
+    args: [remove, '{{inputs.deck}}']
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+    quick: true
+    timeout: 60
+
+outputs:
+  - decks/**
+  - trash/**
+
+workflows:
+  new-deck:
+    title: Write the storyline
+    description: "Writes a new deck's storyline from its brief: the answer, the summary, and a title and slide type for every slide."
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+    instructions: >-
+      Write the deck's storyline, as "The storyline" in AGENTS.md says. The brief is decks/<deck>/brief.json. When it has
+      "straight": true, go on with "The slides" in the same run and finish the deck. Otherwise stop there: the person
+      reads the titles first.
+    tier: strong
+  build-deck:
+    title: Build the deck
+    description: Finds the data, writes every slide, checks the sources and finishes the .pptx and its workbook.
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+      request: { type: longText, title: Anything to know, description: "What to look at first, or where a number is." }
+    instructions: >-
+      The storyline of this deck is approved. Build it, as "The slides" in AGENTS.md says. Keep the titles the person
+      approved, unless the data shows something else: then change the title and say so at the end.
+    tier: strong
+  change-slide:
+    title: Change a slide
+    description: Makes one change to one slide, and leaves the rest of the deck as it is.
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+      slide: { type: text, title: Slide, required: true }
+      request: { type: longText, title: What to change, required: true }
+    instructions: >-
+      Change only this slide, as "One slide" in AGENTS.md says. Do what the request says, and nothing else.
+    tier: strong
+  change-deck:
+    title: Change the deck
+    description: Makes a change to the story or to several slides.
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+      request: { type: longText, title: What to change, required: true }
+    instructions: >-
+      Make the change in the request across the deck, as "The whole deck" in AGENTS.md says.
+    tier: strong
+  fill-gaps:
+    title: Fill the gaps
+    description: "Finds or takes in the numbers a deck still shows as \"?\"."
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+      answers: { type: longText, title: Numbers you have, description: "Such as: last year's churn was 4.2%, from our CRM export. Leave empty to have them looked up." }
+    instructions: >-
+      Close the deck's open numbers, as "Open numbers" in AGENTS.md says. What stands in answers comes first; look up
+      the rest.
+    tier: strong

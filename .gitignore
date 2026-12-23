@@ -1,0 +1,13 @@
+node_modules/
+.halfdesk-dev/
+*.dsuite
+
+# what running the suite makes: decks and settings stay on the computer they were made on
+suite/inbox/
+suite/decks/
+suite/trash/
+suite/data/
+suite/.halfdesk/
+suite/rules.md
+suite/preferences.md
+__pycache__/

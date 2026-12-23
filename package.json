@@ -1,0 +1,14 @@
+{
+  "name": "hire-your-mck",
+  "private": true,
+  "license": "Apache-2.0 AND MIT",
+  "description": "Hire your McK: an AI Suite for Halfdesk, built on brianlee0113/hire-your-mck. The suite is in suite/.",
+  "scripts": {
+    "validate": "halfdesk validate",
+    "dev": "halfdesk dev",
+    "pack": "halfdesk pack"
+  },
+  "devDependencies": {
+    "halfdesk": "^0.1.1"
+  }
+}

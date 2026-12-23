@@ -1,0 +1,523 @@
+#!/usr/bin/env python3
+"""Everything the app and its agents do to a deck. Each command is an action in suite.yaml and answers with JSON.
+
+    status                          whether the slide tools are ready on this computer
+    prepare                         gets them ready (the first time only)
+    start   <brief json>            makes a deck's folder from the New deck form
+    build   <deck> <changes> <final> takes changes in, checks, draws, and says what to fix
+    read    <deck> <places> <find>  a source's own words
+    slide   <deck> <slide>          one slide with its numbers and sources
+    types   <names>                 finished examples of slide types
+    edit    <deck> <edits json>     titles, story and order, as typed in the app
+    theme   <deck> <theme>          another look
+    undo    <deck>                  the deck from before its last change, and back again
+    remove  <deck>                  moves a deck to trash/
+
+A deck is decks/<deck>/: deck.json (the storyline spec), the .pptx, the -sources.xlsx, preview/ and view.json.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import datetime
+import io
+import json
+import os
+import re
+import shutil
+import sys
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parent.parent
+SKILL = ROOT / 'skills' / 'hire-your-mck'
+DECKS, SAMPLES, TRASH = ROOT / 'decks', ROOT / 'samples', ROOT / 'trash'
+sys.path.insert(0, str(ROOT / 'tools'))
+
+from kit import env  # noqa: E402
+
+NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,59}$')
+
+
+class Refused(Exception):
+    """Something to tell the person or the agent, in one or two sentences."""
+
+
+# ---------------------------------------------------------------- small helpers
+
+def now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
+
+
+def load(path: Path, default=None):
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return default
+
+
+def save(path: Path, data, indent=None) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + '.part')
+    part.write_text(json.dumps(data, ensure_ascii=False, indent=indent), encoding='utf-8', newline='\n')
+    for turn in range(20):  # Windows refuses while something else has the file open
+        try:
+            return os.replace(part, path)
+        except PermissionError:
+            if turn == 19:
+                raise
+            time.sleep(0.05)
+
+
+def answer(data: dict, summary: str) -> int:
+    text = json.dumps(data, ensure_ascii=False)
+    out = os.environ.get('HALFDESK_OUTPUT')
+    if out:
+        Path(out).write_text(text, encoding='utf-8')
+        print('RESULT: ' + ('ok - ' if data.get('ok', True) else 'failed - ') + summary)
+    else:
+        print(text)
+    return 0
+
+
+def settings() -> dict:
+    """The suite's Settings (preferences.md), as far as anyone changed them."""
+    path = ROOT / 'preferences.md'
+    text = path.read_text(encoding='utf-8') if path.exists() else ''
+    return {k: v.strip().strip('"\'') for k, v in re.findall(r'^(\w+):[ \t]*(.*)$', text, re.M) if v.strip()}
+
+
+def folder_of(deck: str) -> Path:
+    """A deck's folder. The first change to a sample copies it into decks/, so the sample itself stays as it is."""
+    deck = deck.strip().replace('\\', '/').removeprefix('decks/').strip('/')
+    if not NAME.match(deck):
+        raise Refused(f'"{deck}" is not a deck. The decks are: {", ".join(names()) or "none yet"}.')
+    folder = DECKS / deck
+    if not folder.exists() and (SAMPLES / deck).exists():
+        shutil.copytree(SAMPLES / deck, folder)
+    if not folder.exists():
+        raise Refused(f'There is no deck "{deck}". The decks are: {", ".join(names()) or "none yet"}.')
+    return folder
+
+
+def names() -> list[str]:
+    return sorted({p.name for base in (DECKS, SAMPLES) if base.exists() for p in base.iterdir() if p.is_dir()})
+
+
+@contextlib.contextmanager
+def held(folder: Path):
+    """One change to a deck at a time."""
+    lock = folder / '.busy'
+    until = time.time() + 60
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+            break
+        except FileExistsError:
+            with contextlib.suppress(FileNotFoundError):
+                if time.time() - lock.stat().st_mtime > 90:
+                    lock.unlink(missing_ok=True)
+                    continue
+            if time.time() > until:
+                raise Refused('Another change to this deck is still being drawn. Try again in a moment.') from None
+            time.sleep(0.15)
+    try:
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def doing(folder: Path, text: str) -> None:
+    """One line on what is happening now, for the progress card."""
+    save(folder / 'doing.json', {'text': text, 'at': now()})
+
+
+def skill_modules():
+    """The skill's own renderer and checks, imported as they are."""
+    sys.path.insert(0, str(SKILL / 'scripts'))
+    from renderer import grade, measure, pptx_render, tokens, xlsx_render
+    import verify
+    return pptx_render, xlsx_render, grade, measure, tokens, verify
+
+
+# ---------------------------------------------------------------- checking and drawing
+
+def run_checks(path: Path) -> tuple[list[dict], str | None]:
+    """The skill's check.py on a spec: its findings, each {level, rule, slide, text}, and why it stopped, if it did."""
+    script = SKILL / 'scripts' / 'check.py'
+    space = {'__name__': '__main__', '__file__': str(script)}
+    argv, sys.argv = sys.argv, ['check.py', str(path)]
+    stopped = None
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            exec(compile(script.read_text(encoding='utf-8'), str(script), 'exec'), space)  # noqa: S102 the skill's own script, unchanged
+    except SystemExit:
+        pass
+    except Exception as e:  # a spec the schema already refuses can stop the later rules
+        stopped = f'{type(e).__name__}: {e}'
+    finally:
+        sys.argv = argv
+    found = [{'level': 'fix' if status == 'fail' else 'consider', 'rule': rule, 'slide': slide, 'text': text}
+             for rule, status, slide, text in space.get('results', []) if status != 'pass']
+    return found, stopped
+
+
+def plain_shapes(spec: dict, broken: list[dict]) -> list[str]:
+    """The schema's complaints, with the real cause where it only says that no kind of body fits."""
+    import jsonschema
+    schema = load(SKILL / 'scripts' / 'storyline.schema.json')
+    names = {d['properties']['kind'].get('const'): name for name, d in schema['$defs'].items() if name.startswith('body_') and 'kind' in d.get('properties', {})}
+    out = []
+
+    def deep(error, at):
+        while error.context:  # the closest of the shapes it could have had
+            best = jsonschema.exceptions.best_match(error.context)
+            if best is None:
+                break
+            error = best
+            at += [str(x) for x in error.path]
+        return f'{"/".join(at)}: {error.message[:220]}'
+
+    def look(body, at):
+        kind = body.get('kind') if isinstance(body, dict) else None
+        if kind not in names:
+            return out.append(f'{at}: kind "{kind}" is not one of {", ".join(sorted(k for k in names if k))}')
+        checker = jsonschema.Draft202012Validator({'$defs': schema['$defs'], '$ref': f'#/$defs/{names[kind]}'})
+        for error in sorted(checker.iter_errors(body), key=lambda e: list(map(str, e.path)))[:4]:
+            if kind == 'panels' and len(error.path) >= 3 and error.path[2] == 'body':
+                look(body['panels'][error.path[1]].get('body'), f'{at}/panels/{error.path[1]}/body')
+            else:
+                out.append(deep(error, [at, *map(str, error.path)]))
+    for problem in broken:
+        place, _, rest = problem['text'].partition(': ')
+        hit = re.fullmatch(r'slides/(\d+)/body', place)
+        slide = re.match(r'slides/(\d+)', place)
+        if hit:
+            row = spec['slides'][int(hit.group(1))]
+            look(row['body'], f'slide {row["id"]} body')
+        elif slide:
+            out.append(f'slide {spec["slides"][int(slide.group(1))]["id"]}{place[slide.end():]}: {rest}')
+        else:
+            points = re.match(r'(data_points|sources)/(\d+)', place)
+            out.append(f'{points.group(1)} {spec[points.group(1)][int(points.group(2))].get("id")}{place[points.end():]}: {rest}' if points else problem['text'])
+    return list(dict.fromkeys(out))
+
+
+def draw(folder: Path, spec: dict, brief: dict, state: dict, found: list[dict]) -> dict:
+    """Renders the .pptx and the source workbook, draws the pictures, and writes view.json."""
+    pptx, xlsx, grade, measure, tokens, _ = skill_modules()
+    from kit import preview, view
+    name = folder.name
+    old = state.get('files') or {}
+    fresh = folder / '.fresh'
+    fresh.mkdir(exist_ok=True)
+    made = pptx.render(spec, str(fresh / 'deck.pptx'))
+    xlsx.render(spec, str(fresh / 'sources.xlsx'), tokens.resolve(made['theme'])['primary'])
+    for line in made['warnings']:
+        hit = re.match(r'p\d+ \(slide ([^)]+)\): (.*)', line, re.S)
+        found.append({'level': 'fix', 'rule': 'layout', 'slide': hit.group(1) if hit else None, 'text': hit.group(2) if hit else line})
+    pictures = preview.draw(fresh / 'deck.pptx', folder / 'preview', measure)
+    files = {}
+    for key, source, last in (('pptx', 'deck.pptx', f'{name}.pptx'), ('xlsx', 'sources.xlsx', f'{name}-sources.xlsx')):
+        for turn in range(1, 9):  # a file that is open in PowerPoint or Excel can't be replaced: the new one goes beside it
+            target = last if turn == 1 else re.sub(r'(\.\w+)$', rf' ({turn})\1', last)
+            try:
+                os.replace(fresh / source, folder / target)
+                files[key] = target
+                break
+            except PermissionError:
+                continue
+        else:
+            raise Refused(f'{last} is open in another program. Close it, then try again.')
+        if old.get(key) and old[key] != files[key]:
+            with contextlib.suppress(OSError):
+                (folder / old[key]).unlink()
+    shutil.rmtree(fresh, ignore_errors=True)
+    state['files'] = files
+    state['built'] = now()
+    seen = view.make(spec, R=pptx, grade=grade, pictures=pictures, problems=found, brief=brief, state=state, files=files)
+    save(folder / 'state.json', state)
+    save(folder / 'view.json', seen)
+    return seen
+
+
+def remember(folder: Path, label: str) -> None:
+    """Keeps the deck as it is, so its next change can be taken back."""
+    if (folder / 'deck.json').exists():
+        save(folder / 'before.json', {'label': label, 'at': now(), 'spec': load(folder / 'deck.json')})
+
+
+def rebuild(folder: Path, spec: dict, state: dict, *, recheck: bool = False) -> tuple[dict, list[dict], dict | None]:
+    """Fills in, checks and draws a spec, and saves it as the deck."""
+    from kit import sources, spec as S
+    brief = load(folder / 'brief.json', {})
+    spec = S.fill(spec, brief, settings())
+    checked = None
+    if recheck:
+        verify = skill_modules()[-1]
+        checked = sources.recheck(spec, ROOT, folder / '.sources', verify)
+    trial = folder / 'deck.json.part'
+    trial.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
+    found, stopped = run_checks(trial)
+    broken = [p for p in found if p['rule'] == 'schema']
+    if broken:
+        trial.unlink(missing_ok=True)
+        raise Refused('The deck was not changed, because these parts have the wrong shape:\n' + '\n'.join(f'- {line}' for line in plain_shapes(spec, broken)[:14]))
+    if stopped:
+        trial.unlink(missing_ok=True)
+        raise Refused(f'The deck was not changed: the check stopped ({stopped}). Look for an id that points at nothing.')
+    try:
+        seen = draw(folder, spec, brief, state, found)
+    except Refused:
+        raise
+    except Exception as e:
+        trial.unlink(missing_ok=True)
+        raise Refused(f'The deck was not changed: drawing it stopped ({type(e).__name__}: {e}).') from e
+    os.replace(trial, folder / 'deck.json')
+    return seen, found, checked
+
+
+# ---------------------------------------------------------------- the commands
+
+def cmd_status() -> int:
+    ready = env.ready()
+    return answer({'ok': True, 'ready': ready, 'python': '.'.join(str(n) for n in sys.version_info[:3]), 'old': sys.version_info < (3, 10)},
+                  'The slide tools are ready' if ready else 'The slide tools are not on this computer yet')
+
+
+def cmd_prepare() -> int:
+    began = time.time()
+    if env.ready():
+        return answer({'ok': True, 'ready': True}, 'The slide tools are ready')
+    print('Getting the slide tools', flush=True)
+    if sys.version_info < (3, 10):
+        raise Refused(f'This needs Python 3.10 or newer. The one here is {sys.version.split()[0]}: get a newer one at python.org.')
+    env.make()
+    return answer({'ok': True, 'ready': True, 'seconds': round(time.time() - began)}, 'The slide tools are ready')
+
+
+def cmd_start(raw: str) -> int:
+    """The New deck form: a folder with the brief, ready for the run that writes the storyline."""
+    form = json.loads(raw)
+    title = str(form.get('name') or '').strip()
+    base = re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')[:44].strip('-') or 'deck'
+    slug, turn = base, 2
+    while (DECKS / slug).exists() or (SAMPLES / slug).exists() or (TRASH / slug).exists():
+        slug, turn = f'{base}-{turn}', turn + 1
+    folder = DECKS / slug
+    folder.mkdir(parents=True)
+    pasted = str(form.pop('pasted', '') or '').strip()
+    files = [str(f) for f in form.get('files') or []]
+    if pasted:
+        (folder / 'pasted.md').write_text(pasted, encoding='utf-8', newline='\n')
+        files.append(f'decks/{slug}/pasted.md')
+    brief = {k: v for k, v in {**form, 'name': title or 'Untitled deck', 'files': files, 'made': now()}.items() if v not in (None, '', [])}
+    save(folder / 'brief.json', brief, 1)
+    save(folder / 'view.json', {'title': brief['name'], 'kind': brief.get('kind', 'full'), 'stage': 'empty', 'finished': False, 'theme': brief.get('theme', 'navy'), 'audience': brief.get('audience', ''),
+                                'slides': [], 'numbers': [], 'gaps': [], 'built': brief['made']})
+    return answer({'ok': True, 'deck': slug}, f'Started {brief["name"]}')
+
+
+def say_found(found: list[dict], ghosts: bool) -> dict:
+    """What an agent gets of the checks: what to fix, and what to weigh, in few words."""
+    line = lambda p: (f'slide {p["slide"]}: ' if p.get('slide') else '') + p['text']  # noqa: E731
+    fix = [line(p) for p in found if p['level'] == 'fix']
+    weigh = [line(p) for p in found if p['level'] == 'consider']
+    out = {'fix': fix[:30]}
+    if weigh and not ghosts:
+        out['weigh'] = weigh[:14]
+        if len(weigh) > 14:
+            out['weigh'].append(f'and {len(weigh) - 14} more of the same kinds')
+    return out
+
+
+def cmd_build(deck: str, raw: str = '', final: str = 'false') -> int:
+    from kit import spec as S
+    began = time.time()
+    last = final.strip().lower() == 'true'
+    folder = folder_of(deck)
+    changes = S.read_changes(raw)
+    with held(folder):
+        state = load(folder / 'state.json', {})
+        before = load(folder / 'deck.json')
+        if state.get('finished') and changes:  # the first change of a new run
+            remember(folder, 'Last change')
+            state.update(finished=False, undo='back')
+        doing(folder, 'Checking every source again' if last else 'Checking and drawing the slides')
+        spec = S.merge(before or {}, changes)
+        state['finished'] = last
+        seen, found, checked = rebuild(folder, spec, state, recheck=last)
+    c = seen['counts']
+    ghosts = seen['stage'] == 'storyline' or seen['kind'] == 'storyline'
+    told = say_found(found, ghosts)
+    result = {'ok': True, 'deck': folder.name, 'stage': seen['stage'], 'slides': c['slides'], 'numbers': c['numbers'], **told,
+              'open_numbers': [f'p. {g["page"]}: {g["what"]}' for g in seen['gaps']][:20] if not ghosts else [], 'seconds': round(time.time() - began, 1)}
+    if checked:
+        wrong = [f'{x["id"]} ({x["label"]}): "{(x.get("excerpt") or "")[:90]}"' for x in seen['numbers'] if x.get('checked') == 'not_found']
+        result['sources_checked'] = {**checked, **({'not_on_their_page': wrong[:12]} if wrong else {})}
+    if told['fix'] and last:
+        result['note'] = 'Finished with things to fix. Fix them and build again with final true.'
+    return answer(result, f'{c["slides"]} slides, {c["numbers"]} numbers, {len(told["fix"])} to fix')
+
+
+def cmd_read(deck: str, places: str, find: str = '') -> int:
+    from kit import sources
+    wanted = [p for p in re.split(r'[\n\r]+|\s+(?=https?://)', places.strip()) if p.strip()][:8]
+    if not wanted:
+        raise Refused('Say what to read: one or more web addresses, or files such as inbox/report.pdf.')
+    folder = None
+    if deck.strip():
+        folder = folder_of(deck)
+        sites = list(dict.fromkeys(re.sub(r'^www\.', '', re.sub(r'https?://([^/]+).*', r'\1', p)) if p.startswith('http') else p.split('/')[-1] for p in wanted))
+        doing(folder, 'Reading ' + ', '.join(sites[:3]) + (f' and {len(sites) - 3} more' if len(sites) > 3 else ''))
+    got = sources.read_many([p.strip() for p in wanted], find, ROOT, folder / '.sources' if folder else None, skill_modules()[-1].UA)
+    bad = sum(1 for g in got if g.get('problem'))
+    return answer({'ok': True, 'sources': got}, f'Read {len(got) - bad} of {len(got)}')
+
+
+def cmd_slide(deck: str, slide: str) -> int:
+    from kit import spec as S
+    folder = folder_of(deck)
+    spec, seen = load(folder / 'deck.json', {}), load(folder / 'view.json', {})
+    wanted = slide.strip()
+    pages = seen.get('pages', {})
+    row = next((s for s in spec.get('slides', []) if s['id'] == wanted), None) or next((s for s in spec.get('slides', []) if str(pages.get(s['id'])) == wanted.removeprefix('p.').strip()), None)
+    if row is None:
+        raise Refused(f'No slide "{wanted}". The slides are: ' + '; '.join(f'{s["id"]} (p. {pages.get(s["id"])})' for s in spec.get('slides', [])))
+    used = dict.fromkeys(S.refs(row))
+    points = {d['id']: d for d in spec.get('data_points', [])}
+    for ref in list(used):
+        used.update(dict.fromkeys(points.get(ref, {}).get('derived_from', []) or []))
+    mine = [points[i] for i in used if i in points]
+    sources = {d.get('source_id') for d in mine}
+    return answer({'ok': True, 'slide': S.short_form(row), 'data_points': mine, 'sources': [s for s in spec.get('sources', []) if s['id'] in sources],
+                   'page': pages.get(row['id']), 'notes': next((s.get('notes') for s in seen.get('slides', []) if s['id'] == row['id']), None) or [],
+                   'governing_thought': spec.get('storyline', {}).get('governing_thought'), 'titles': [f'{s["id"]}: {s["title"]}' for s in seen.get('slides', []) if s['role'] in ('content', 'backup')]},
+                  f'Slide {row["id"]}')
+
+
+def cmd_types(wanted: str) -> int:
+    """Finished examples of slide types from the skill's own example decks."""
+    from kit import spec as S
+    asked = [w for w in re.split(r'[\s,]+', wanted.strip()) if w][:6]
+    out, missing = {}, []
+    decks = [load(p, {}) for p in sorted((SKILL / 'examples').glob('*.json'), key=lambda p: p.stat().st_size)]
+    for name in asked:
+        hits = [(len(json.dumps(s)), s, d) for d in decks for s in d.get('slides', []) if s.get('archetype') == name and s.get('body') and s.get('status') == 'filled']
+        if not hits:
+            missing.append(name)
+            continue
+        hits.sort(key=lambda h: h[0])
+        _, slide, deck = hits[len(hits) // 2]
+        points = {d['id']: d for d in deck.get('data_points', [])}
+        keep = [i for i in dict.fromkeys(S.refs(slide)) if i in points]
+        keep.sort(key=lambda i: not (points[i].get('calc') or points[i].get('estimate')))
+        out[name] = {'slide': S.short_form({k: v for k, v in slide.items() if k not in ('message_type', 'rationale', 'status')}),
+                     'some_data_points': [{k: v for k, v in points[i].items() if k not in ('slide_id', 'used_in', 'verified', 'corroboration')} for i in keep[:3]]}
+    return answer({'ok': True, 'examples': out, **({'no_example_for': missing} if missing else {})}, f'{len(out)} examples')
+
+
+def cmd_edit(deck: str, raw: str) -> int:
+    """What a person typed on the Storyline page: titles, the answer, the summary, the order. No AI."""
+    from kit import spec as S
+    edits = json.loads(raw)
+    folder = folder_of(deck)
+    with held(folder):
+        spec, state = load(folder / 'deck.json'), load(folder / 'state.json', {})
+        if not spec:
+            raise Refused('This deck has no storyline yet.')
+        remember(folder, edits.get('label') or 'Your edit')
+        state['undo'] = 'back'
+        changes: dict = {'slides': [{'id': i, 'lead_message': {'text': str(t).strip()}} for i, t in (edits.get('titles') or {}).items() if str(t).strip()]}
+        spec = S.merge(spec, changes)
+        story = spec['storyline']
+        if str(edits.get('thought') or '').strip():
+            story['governing_thought'] = edits['thought'].strip()
+        if str(edits.get('name') or '').strip():
+            spec['meta']['title'] = edits['name'].strip()
+        for item in story.get('exec_summary', []):
+            text = str((edits.get('summary') or {}).get(item['id']) or '').strip()
+            item['text'] = text or item['text']
+        gone = set(edits.get('remove') or [])
+        spec['slides'] = [s for s in spec['slides'] if s['id'] not in gone]
+        if edits.get('order'):
+            place = {i: k for k, i in enumerate(edits['order'])}
+            spec['slides'].sort(key=lambda s: place.get(s['id'], 999))
+        seen, found, _ = rebuild(folder, spec, state)
+    touched = set(edits.get('titles') or {})
+    notes = [f'p. {seen["pages"].get(p["slide"])}: {p["text"]}' for p in found if p.get('slide') in touched and (p['level'] == 'fix' or p['rule'] in ('A-03', 'units'))]
+    return answer({'ok': True, 'notes': notes[:6]}, 'Saved')
+
+
+def cmd_theme(deck: str, theme: str) -> int:
+    from kit import spec as S
+    if theme not in S.THEMES:
+        raise Refused(f'The looks are: {", ".join(S.THEMES)}.')
+    folder = folder_of(deck)
+    with held(folder):
+        spec, state = load(folder / 'deck.json'), load(folder / 'state.json', {})
+        if not spec:
+            raise Refused('This deck has no slides yet.')
+        spec['meta']['theme'] = theme
+        spec['meta'].pop('font_pair', None)
+        rebuild(folder, spec, state)
+    return answer({'ok': True, 'theme': theme}, f'The deck is in {theme.capitalize()}')
+
+
+def cmd_undo(deck: str) -> int:
+    folder = folder_of(deck)
+    with held(folder):
+        kept, state = load(folder / 'before.json'), load(folder / 'state.json', {})
+        if not kept:
+            raise Refused('There is no earlier version of this deck.')
+        current = load(folder / 'deck.json')
+        state['undo'] = 'forward' if state.get('undo') != 'forward' else 'back'
+        state['finished'] = True
+        rebuild(folder, kept['spec'], state)
+        save(folder / 'before.json', {**kept, 'at': now(), 'spec': current})
+    return answer({'ok': True}, 'Back to the version before' if state['undo'] == 'forward' else 'The change is back')
+
+
+def cmd_remove(deck: str) -> int:
+    deck = deck.strip()
+    if not NAME.match(deck):
+        raise Refused('That is not a deck.')
+    if (DECKS / deck).exists():
+        TRASH.mkdir(exist_ok=True)
+        target, turn = TRASH / deck, 2
+        while target.exists():
+            target, turn = TRASH / f'{deck}-{turn}', turn + 1
+        shutil.move(str(DECKS / deck), str(target))
+    return answer({'ok': True}, 'Moved to the trash folder')
+
+
+COMMANDS = {'status': cmd_status, 'prepare': cmd_prepare, 'start': cmd_start, 'build': cmd_build, 'read': cmd_read, 'slide': cmd_slide, 'types': cmd_types,
+            'edit': cmd_edit, 'theme': cmd_theme, 'undo': cmd_undo, 'remove': cmd_remove}
+PLAIN = {'status', 'prepare', 'start', 'remove'}  # these need no packages
+
+
+def main() -> int:
+    if sys.argv[1:] == ['--args-from-stdin']:
+        sys.argv[1:] = sys.stdin.buffer.read().decode('utf-8').split('\0')
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding='utf-8')
+    name, *args = sys.argv[1:] or ['']
+    if name not in COMMANDS:
+        print(__doc__)
+        return 2
+    try:
+        if name not in PLAIN:
+            env.rerun_inside()
+        return COMMANDS[name](*args)
+    except Refused as e:
+        return answer({'ok': False, 'problem': str(e)}, str(e).splitlines()[0])
+    except Exception as e:
+        from_changes = type(e).__name__ == 'BadChanges'
+        if not from_changes and os.environ.get('MCK_TRACE'):
+            raise
+        return answer({'ok': False, 'problem': str(e) if from_changes else f'{type(e).__name__}: {e}'}, str(e).splitlines()[0][:200] if str(e) else type(e).__name__)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

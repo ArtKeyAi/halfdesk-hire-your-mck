@@ -1,0 +1,9 @@
+{
+ "name": "Launching AI in Cobalt Ledger",
+ "kind": "full",
+ "brief": "Decide whether to launch an AI package for small-business customers now",
+ "audience": "CEO",
+ "theme": "navy",
+ "material": "web",
+ "sample": true
+}
