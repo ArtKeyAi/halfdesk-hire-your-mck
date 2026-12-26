@@ -28,10 +28,9 @@ They show real decks made with the suite in 3 to 11 minutes each. The companies 
 
 - **[Halfdesk](https://halfdesk.io/download)**, which is free and open source.
 - **Python 3.10 or newer.** The packages (about 60 MB) go in `~/.hire-your-mck` on first use.
-- **An AI that can search the web:** tested with Claude Code only. Pick a strong model.
+- **An AI that can search the web.** Pick a strong model.
 - **PowerPoint only to edit a deck,** not to make or preview one.
 
-Tested on Windows 11. macOS and Linux haven't been tried yet.
 
 ## For developers
 

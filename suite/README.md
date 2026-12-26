@@ -20,8 +20,7 @@ desktop app around it.
 ## What it needs
 
 - **Python 3.10 or newer.** The packages it uses (about 60 MB) go in their own folder, `~/.hire-your-mck`, on first use.
-- **An AI that can search the web**, connected in Halfdesk. A deck is hard work for a model, so pick a strong one. It has been tested with
-  Claude Code only.
+- **An AI that can search the web**, connected in Halfdesk. A deck is hard work for a model, so pick a strong one.
 - **PowerPoint only to edit a deck.** Making, previewing and presenting one works without it. The files are ordinary `.pptx` and `.xlsx`.
 
 ## What to expect
