@@ -154,7 +154,6 @@ const label = (figure: Figure) => `${figure.label}${named(figure) ? `, ${named(f
 function Numbers({ deck, slide, onShow }: { deck: Deck; slide: Slide; onShow: (figure: Figure) => void }) {
   const mine = slide.numbers.flatMap((id) => deck.numbers.filter((figure) => figure.id === id));
   const gaps = deck.gaps.filter((gap) => gap.slide === slide.id);
-  const long = mine.some((figure) => figure.text.length > 8);
   if (mine.length === 0 && gaps.length === 0) return <p className="text-body text-fg-secondary">{slide.role === 'content' ? 'This slide shows no numbers.' : 'The numbers here come from the slides behind it.'}</p>;
   return (
     <div className="flex flex-col gap-3">
@@ -167,12 +166,12 @@ function Numbers({ deck, slide, onShow }: { deck: Deck; slide: Slide; onShow: (f
         <ul className="divide-y divide-border overflow-y-auto rounded-md border border-border" style={{ maxHeight: 460 }}>
           {mine.map((figure) => (
             <li key={figure.id}>
-              <button type="button" onClick={() => onShow(figure)} className={`flex w-full px-3 py-2 text-left hover:bg-bg-subtle transition-colors duration-120 ${long ? 'flex-col' : 'items-baseline gap-3'}`}>
-                <span className="shrink-0 text-body font-medium tabular-nums" style={{ minWidth: 72 }}>{figure.text}</span>
-                <span className={long ? 'w-full min-w-0' : 'min-w-0 flex-1'}>
-                  <span className="line-clamp-2 text-body" title={label(figure)}>{label(figure)}</span>
-                  <span className="mt-0.5 flex items-center gap-1.5 text-caption text-fg-secondary"><StatusDot tone={trust(figure).tone} /> <span className="truncate">{figure.kind === 'web' ? (figure.site ?? figure.source) : KIND[figure.kind]}</span></span>
+              <button type="button" onClick={() => onShow(figure)} className="flex w-full min-w-0 flex-col px-3 py-2 text-left hover:bg-bg-subtle transition-colors duration-120">
+                <span className="flex w-full min-w-0 items-center justify-between gap-3">
+                  <span className="shrink-0 text-body font-medium tabular-nums">{figure.text}</span>
+                  <span className="flex min-w-0 items-center gap-1.5 text-caption text-fg-secondary"><StatusDot tone={trust(figure).tone} /> <span className="truncate">{figure.kind === 'web' ? (figure.site ?? figure.source) : KIND[figure.kind]}</span></span>
                 </span>
+                <span className="mt-0.5 line-clamp-2 text-body text-fg-secondary" title={label(figure)}>{label(figure)}</span>
               </button>
             </li>
           ))}

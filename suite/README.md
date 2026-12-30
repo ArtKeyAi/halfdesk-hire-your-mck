@@ -21,13 +21,14 @@ desktop app around it.
 
 - **Python 3.10 or newer.** The packages it uses (about 60 MB) go in their own folder, `~/.hire-your-mck`, on first use.
 - **An AI that can search the web**, connected in Halfdesk. A deck is hard work for a model, so pick a strong one.
-- **PowerPoint only to edit a deck.** Making, previewing and presenting one works without it. The files are ordinary `.pptx` and `.xlsx`.
+- **PowerPoint only to edit a deck.** Making, previewing and presenting one works without it. The files are ordinary `.pptx` and `.xlsx`, so
+  Google Slides and Google Sheets open them too.
 
 ## What to expect
 
-- Measured on Windows 11 with Claude Code: a finished 11-slide deck took 7 minutes in one go, and 10 and a half with a stop to read the
-  storyline (1 minute 21 seconds for the storyline itself). A one-page Word memo became 11 slides in 3 and a half minutes. A change to one
-  slide took 48 seconds. Switching the look, or editing titles yourself, takes about 3 seconds and uses no AI.
+- Measured on Windows 11 with Claude Code: a finished 11-slide deck took 7 minutes in one go, and 10 to 12 with a stop to read the
+  storyline (a little over a minute for the storyline itself). A one-page Word memo became 11 slides in 3 and a half minutes. A change to one
+  slide took 36 to 48 seconds. Switching the look, or editing titles yourself, takes about 3 seconds and uses no AI.
 - A deep deck of 30 to 60 slides takes much longer.
 - A number from the web is looked up on its page a second time before the deck is finished. That shows the words are there. It doesn't show
   that the source is right, so read the key ones yourself.

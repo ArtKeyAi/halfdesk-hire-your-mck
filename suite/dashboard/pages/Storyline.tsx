@@ -290,7 +290,7 @@ function Differences({ deck }: { deck: Deck }) {
       {unproven.length > 0 && (
         <div className="mt-4 text-body">
           <p className="font-medium">{unproven.length === 1 ? 'One number rests on your analysis alone' : `${unproven.length} numbers rest on your analysis alone`}</p>
-          <p className="mt-0.5 text-pretty text-fg-secondary">{`Nothing else in your material backs them up: ${unproven.slice(0, 8).map((item) => `${item.text} (${item.label.charAt(0).toLowerCase()}${item.label.slice(1)})`).join(', ')}${unproven.length > 8 ? `, and ${unproven.length - 8} more` : ''}.`}</p>
+          <p className="mt-0.5 text-pretty text-fg-secondary">{`Nothing else in your material backs them up: ${unproven.slice(0, 8).map((item) => `${item.text} (${item.label})`).join(', ')}${unproven.length > 8 ? `, and ${unproven.length - 8} more` : ''}.`}</p>
         </div>
       )}
     </Section>
