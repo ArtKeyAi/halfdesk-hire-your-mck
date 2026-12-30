@@ -246,11 +246,11 @@ workflows:
     tier: strong
   fill-gaps:
     title: Fill the gaps
-    description: "Finds or takes in the numbers a deck still shows as \"?\"."
+    description: "Finds or takes in the numbers a deck still shows as \"?\", and puts the person's own in place of assumed ones."
     inputs:
       deck: { type: text, title: Deck, required: true }
       answers: { type: longText, title: Numbers you have, description: "Such as: last year's churn was 4.2%, from our CRM export. Leave empty to have them looked up." }
     instructions: >-
-      Close the deck's open numbers, as "Open numbers" in AGENTS.md says. What stands in answers comes first; look up
-      the rest.
+      Close the deck's open numbers, as "Open numbers" in AGENTS.md says. What stands in answers comes first, also where it
+      replaces a number the deck assumed; look up what is still open.
     tier: strong

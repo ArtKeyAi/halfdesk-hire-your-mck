@@ -1,5 +1,6 @@
 import { Button, ExportButton, formatCount, LoadingButton, Metric, Metrics, Notice, openFile, Page, SearchInput, Section, Segmented, Sheet, StatusDot, Table, Textarea, Toolbar } from '@halfdesk/dashboard';
 import { useState } from 'react';
+import { assumed, AssumedList } from '../components/Assumed';
 import { BuildButton, unbuilt } from '../components/Build';
 import { DeckTabs } from '../components/DeckTabs';
 import { Behind, KIND, named, trust } from '../components/Figures';
@@ -16,7 +17,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'worked', label: 'Worked out' },
   { value: 'check', label: 'Look at these' },
 ];
-const doubt = (figure: Figure) => figure.checked === 'not_found' || figure.checked === 'unreachable' || figure.grade === 'C';
+const doubt = (figure: Figure) => figure.checked === 'not_found' || figure.checked === 'unreachable' || figure.grade === 'C' || figure.kind === 'assumed';
 
 export function Sources({ deck, entry }: { deck: Deck; entry: Entry }) {
   const [filter, setFilter] = useState<Filter>('all');
@@ -36,6 +37,7 @@ export function Sources({ deck, entry }: { deck: Deck; entry: Entry }) {
   );
   const doubts = used.filter(doubt).length;
   const book = deck.files.xlsx;
+  const figures = Math.max(0, counts.figures - assumed(deck).length); // assumed numbers are in no source
   const show = (page: number) => {
     const slide = deck.slides[page - 1];
     if (slide) nav.show('slides', slide.id);
@@ -56,12 +58,13 @@ export function Sources({ deck, entry }: { deck: Deck; entry: Entry }) {
       {runs.map((run) => <Progress key={run.id} run={run} />)}
       {error && <Notice tone="failed">{error}</Notice>}
       <Metrics>
-        <Metric label="Numbers on slides" value={formatCount(counts.numbers)} hint={counts.figures > 0 ? `Built on ${formatCount(counts.figures)} figures from ${counts.sources === 1 ? '1 source' : `${formatCount(counts.sources)} sources`}` : 'None yet'} />
+        <Metric label="Numbers on slides" value={formatCount(counts.numbers)} hint={figures > 0 ? `Built on ${formatCount(figures)} figures from ${counts.sources === 1 ? '1 source' : `${formatCount(counts.sources)} sources`}` : 'None yet'} />
         <Metric label="Found on their page" value={counts.web ? `${formatCount(counts.checked)} of ${formatCount(counts.web)}` : '–'} hint={counts.web ? 'Looked up a second time' : 'No numbers from the web'} />
         <Metric label="Worked out" value={formatCount(counts.calculated + counts.estimates)} hint={counts.estimates > 0 ? counts.estimates === 1 ? '1 of them an estimate' : `${formatCount(counts.estimates)} of them estimates` : 'With a live Excel formula'} />
         <Metric label="Still open" value={<span className="inline-flex items-center gap-2">{formatCount(counts.gaps)}{counts.gaps > 0 && <StatusDot tone="waiting" />}</span>} hint={counts.gaps > 0 ? 'Shown as “?” on the slides' : 'No “?” left on a slide'} />
       </Metrics>
       {deck.gaps.length > 0 && <Open deck={deck} entry={entry} locked={runs.length > 0} onPage={show} />}
+      {!unbuilt(deck) && <AssumedList deck={deck} entry={entry} locked={runs.length > 0} />}
       <Section title="Numbers">
         <Toolbar end={<SearchInput value={search} onChange={setSearch} placeholder="Search numbers or sources" />}>
           <Segmented<Filter> aria-label="Which numbers" value={filter} onValueChange={setFilter} options={FILTERS.filter((item) => item.value !== 'check' || doubts > 0)} />

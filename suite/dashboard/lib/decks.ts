@@ -25,7 +25,8 @@ export type Figure = {
   label: string;
   text: string;
   period?: string;
-  kind: 'web' | 'yours' | 'calculated' | 'estimate';
+  /** `assumed`: set for the deck because nobody gave it and no source has it. */
+  kind: 'web' | 'yours' | 'assumed' | 'calculated' | 'estimate';
   grade: string;
   why: string;
   pages: number[];
@@ -92,6 +93,11 @@ const list = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value.filter(
 const text = (value: unknown, or = ''): string => (typeof value === 'string' ? value : or);
 const NONE = { slides: 0, content: 0, numbers: 0, sourced: 0, calculated: 0, estimates: 0, gaps: 0, sources: 0, checked: 0, web: 0, figures: 0 };
 
+/** A number the agent set itself is filed with the person's own, but says so in its place: that is never "from you". */
+const origin = (figure: Figure): Figure['kind'] => (figure.kind === 'yours' && !figure.excerpt && /^assum/i.test(figure.locator ?? '') ? 'assumed' : figure.kind);
+/** "Assumption: a volume a pilot could reach" without the word the page says already. */
+export const plain = (locator: string): string => locator.replace(/^assum\w*:?\s*/i, '').replace(/^./, (first) => first.toUpperCase());
+
 /** view.json is written by a tool while the pages read it: whatever is missing leaves out a line, never a page. */
 export function asDeck(raw: unknown): Deck | undefined {
   if (!isObject(raw)) return undefined;
@@ -110,7 +116,7 @@ export function asDeck(raw: unknown): Deck | undefined {
     next: list(raw.next),
     sections: list(raw.sections),
     slides: list<Slide>(raw.slides).map((slide) => ({ ...slide, numbers: slide.numbers ?? [], gaps: slide.gaps ?? 0 })),
-    numbers: list<Figure>(raw.numbers).map((figure) => ({ ...figure, pages: figure.pages ?? [] })),
+    numbers: list<Figure>(raw.numbers).map((figure) => ({ ...figure, kind: origin(figure), pages: figure.pages ?? [] })),
     gaps: list(raw.gaps),
     counts: { ...NONE, ...(isObject(raw.counts) ? raw.counts : {}) },
     audit: audit ? { breaks: text(audit.breaks), other: list(audit.other), base: text(audit.base), stress: text(audit.stress), ...(typeof audit.holds === 'boolean' ? { holds: audit.holds } : {}), gates: list(audit.gates) } : null,

@@ -14,7 +14,7 @@ desktop app around it.
 | **New deck** | What you need (a full deck, a finished analysis restyled, a storyline, one slide or a deep deck), the question, your files, who it's for, and the look. What the brief leaves out, such as the place, you're asked before it starts. |
 | **A deck: Storyline** | The argument, title by title. Edit any line, move or remove slides, then build the deck. Below it: the questions you'll be asked, and what was found wrong in an analysis you gave. |
 | **A deck: Slides** | Every slide as a picture, with the numbers on it and where they come from. Ask for a change to one slide, switch the look, present, or open it in PowerPoint. |
-| **A deck: Sources** | Every number: its source, the quoted words, how it's worked out, and what still has to be found. |
+| **A deck: Sources** | Every number: its source, the quoted words, how it's worked out, and what still has to be found. Numbers it had to assume are listed apart, and you can put in your own. |
 | **Settings** | Your company, a line for the cover, the look new decks start with. |
 
 ## What it needs

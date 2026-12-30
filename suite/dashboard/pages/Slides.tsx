@@ -2,6 +2,7 @@ import { Button, ChevronLeftIcon, ChevronRightIcon, ExportButton, LoadingButton,
 import { useEffect, useRef, useState } from 'react';
 import { Ask } from '../components/Ask';
 import { Back } from '../components/Back';
+import { AssumedNote } from '../components/Assumed';
 import { BuildButton, unbuilt } from '../components/Build';
 import { DeckTabs } from '../components/DeckTabs';
 import { Behind, KIND, named, trust } from '../components/Figures';
@@ -88,6 +89,7 @@ export function Slides({ deck, entry }: { deck: Deck; entry: Entry }) {
       <DeckTabs />
       {runs.map((run) => <Progress key={run.id} run={run} />)}
       <LastWord deck={entry.id} />
+      {!unbuilt(deck) && !entry.sample && runs.length === 0 && <AssumedNote deck={deck} entry={entry} />}
       {plan && runs.length === 0 && (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md border border-border-strong p-5">
           <div className="min-w-0 flex-1" style={{ minWidth: 260 }}>

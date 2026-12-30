@@ -103,6 +103,7 @@ The brief's `kind`: `full` (a deck with every number sourced), `storyline` (titl
 What the check refuses most often:
 
 - **Numbers:** each number in any text, a threshold or a sample size too, needs a data point. An `excerpt` is copied word for word and holds the value. A percentage is stored as a fraction (`0.047`, unit `%`). A web source has `url`, `publisher`, `published` and `tier`; one from four or more years ago also needs `recency_ok`.
+- **Assumptions** (a number nobody gave and no source has, such as a crew of three): one source for all of them, `{"id": "a1", "kind": "user_provided", "name": "Assumptions for this deck, not given by the company"}`, a `locator` that starts with "Assumption:" and says why this value, and `assumptions`. Never under the person's own source: the app shows them as assumed and asks for the real ones. As few as you can, each named on the slide that leans on it.
 - **Estimates** (anything projected or assumed): `"estimate": true`, `calc`, `assumptions`, and the basis on the slide, as a `basis_line` under the chart. An `equation` slide has three or more inputs with × or ÷, and there is at most one.
 - **Charts:** a `unit_line`; a `value_format`, which ends in `,,` to show whole numbers in millions (`,` for thousands); a `highlight` only on what the title is about; a `takeaway_sidebar` with a header and two to four bullets that start with a bold lead-in and say something the chart doesn't show. A number in the sidebar is calculated from the chart, never one of its values, a plain sum or a plain difference. A row of numbers in a sidebar has a `label` and a `basis`.
 - **Tables and moves:** column headers, and what each number measures.
@@ -140,7 +141,7 @@ Read `decks/<deck>/deck.json` and `spec-guide.md`. Change what the request needs
 
 ## Open numbers
 
-`decks/<deck>/view.json` lists them under `gaps`, with the slide and where to look. Numbers the person gives are `user_provided`, with their words as the `locator`. For the rest: one round of searching, then an estimate with its basis on the slide where the inputs are sourced. What still can't be found stays "?". Finish the slides that are complete and end with `final: true`.
+`decks/<deck>/view.json` lists them under `gaps`, with the slide and where to look. Numbers the person gives are `user_provided`, with their words as the `locator`. For the rest: one round of searching, then an estimate with its basis on the slide where the inputs are sourced. What still can't be found stays "?". When the person gives a number the deck assumed, its data point takes their value and their source and loses `assumptions`, and every number worked out from it gets its new value. Then read each title, summary line, bullet and gate that rests on one of them, and rewrite what no longer holds, the answer included. Finish the slides that are complete and end with `final: true`.
 
 ## A deck asked for in the chat
 
@@ -178,7 +179,7 @@ Halfdesk writes this section from `suite.yaml` and rewrites it when the suite ch
 - `build-deck` (Build the deck): Finds the data, writes every slide, checks the sources and finishes the .pptx and its workbook.
 - `change-slide` (Change a slide): Makes one change to one slide, and leaves the rest of the deck as it is.
 - `change-deck` (Change the deck): Makes a change to the story or to several slides.
-- `fill-gaps` (Fill the gaps): Finds or takes in the numbers a deck still shows as "?".
+- `fill-gaps` (Fill the gaps): Finds or takes in the numbers a deck still shows as "?", and puts the person's own in place of assumed ones.
 <!-- /halfdesk:generated -->
 
 Also follow rules.md and preferences.md in this folder.

@@ -4,6 +4,7 @@
     a footnote that names the same number again and again    names it once
     a source line that runs off the bottom of the slide      gets smaller, then shorter
     a US map's legend on top of Alaska                       moves to a row under the map
+    a map whose "No data" looks like its lightest colour      gets "No data" as white with an outline
     a line without numbers, drawn like a real one            turns grey and dashed
     a waterfall without numbers that says "$?M"              says "?", whatever it measures
     a milestone's name that runs over the next one           is told to the agent, who can shorten it
@@ -16,9 +17,11 @@ import re
 from pathlib import Path
 
 from pptx import Presentation
+from pptx.dml.color import RGBColor
 from pptx.util import Inches, Pt
 
 A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
+P = '{http://schemas.openxmlformats.org/presentationml/2006/main}'
 C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
 LOW = 'Lower confidence ('
 
@@ -120,6 +123,23 @@ def move_legend(slide, measure) -> None:
         x += w + 0.62
 
 
+def clear_no_data(slide) -> None:
+    """Places without data are drawn in a grey next to the lightest class, so the one state a slide is about can vanish."""
+    shapes = list(slide.shapes)
+    fill = lambda s: s._element.find(f'{P}spPr/{A}solidFill/{A}srgbClr')
+    mark = next((a for a, b in zip(shapes, shapes[1:]) if b.has_text_frame and b.text_frame.text.strip() == 'No data' and fill(a) is not None), None)
+    if mark is None:
+        return
+    grey = fill(mark).get('val')
+    for shape in shapes:
+        look = fill(shape)
+        if look is None or look.get('val') != grey or not (shape is mark or shape._element.find(f'.//{A}custGeom') is not None):
+            continue
+        look.set('val', 'FFFFFF')
+        shape.line.color.rgb = RGBColor(0xC4, 0xCB, 0xD3)
+        shape.line.width = Pt(0.5)
+
+
 def open_lines(space) -> None:
     """Lines whose every label is a "?": grey and dashed, so nobody reads a trend in them."""
     lines = list(space.iter(f'{C}lineChart'))
@@ -169,6 +189,7 @@ def tidy(path: Path, ids: list[str], measure) -> list[dict]:
             if shape.has_text_frame and re.match(r'Sources?: ', shape.text_frame.text) and look_of(shape)[1] <= 9:
                 fit_source(shape, bottom, measure)
         move_legend(slide, measure)
+        clear_no_data(slide)
         found += [{'level': 'fix', 'rule': 'layout', 'slide': sid, 'text': f'the milestone "{name}" runs over the next one: use one or two short words'} for name in crossed(slide, measure)]
     deck.save(str(path))
     return found

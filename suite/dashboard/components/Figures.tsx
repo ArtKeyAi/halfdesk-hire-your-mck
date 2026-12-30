@@ -1,14 +1,15 @@
 import { OpenIcon, StatusDot } from '@halfdesk/dashboard';
 import type { ReactNode } from 'react';
-import type { Figure } from '../lib/decks';
+import { plain, type Figure } from '../lib/decks';
 
-export const KIND: Record<Figure['kind'], string> = { web: 'Public source', yours: 'Your material', calculated: 'Calculated', estimate: 'Estimate' };
+export const KIND: Record<Figure['kind'], string> = { web: 'Public source', yours: 'Your material', assumed: 'Assumed', calculated: 'Calculated', estimate: 'Estimate' };
 
 /** How far a number can be trusted, in words: what was checked, never a promise. */
 export function trust(figure: Figure): { tone: 'running' | 'waiting' | 'idle'; word: string; text: string } {
   if (figure.kind === 'estimate') return { tone: 'idle', word: 'Estimate', text: 'Worked out from other numbers and the assumptions below. The slide shows how.' };
   if (figure.kind === 'calculated') return { tone: 'idle', word: 'Calculated', text: 'Worked out from other numbers in this deck. The workbook holds the live formula.' };
   if (figure.kind === 'yours') return { tone: 'idle', word: 'From you', text: 'Taken from the material you gave. It isn’t checked against anything else.' };
+  if (figure.kind === 'assumed') return { tone: 'waiting', word: 'Assumed', text: 'You didn’t give this number and no source has it: the deck set it itself. You can put in your own on the Sources tab.' };
   if (figure.checked === 'match') return { tone: 'running', word: 'Found on its page', text: 'The quoted words were looked up on the page again, and they are there.' };
   if (figure.checked === 'not_found') return { tone: 'waiting', word: 'Not found again', text: 'The page opens, but the quoted words aren’t on it. Check this one yourself.' };
   if (figure.checked === 'unreachable') return { tone: 'waiting', word: 'Page didn’t open', text: 'The page couldn’t be opened for the second check. Open it yourself before you rely on this number.' };
@@ -41,7 +42,7 @@ export function Behind({ figure, all }: { figure: Figure; all: Figure[] }) {
           {figure.locator && <span className="mt-2 block text-caption text-fg-secondary">{figure.locator}</span>}
         </blockquote>
       )}
-      {!figure.excerpt && figure.locator && <Part title="Where in it">{figure.locator}</Part>}
+      {!figure.excerpt && figure.locator && <Part title={figure.kind === 'assumed' ? 'Why this number' : 'Where in it'}>{figure.kind === 'assumed' ? plain(figure.locator) : figure.locator}</Part>}
       {figure.formula && <Part title="How it’s worked out">{figure.formula}</Part>}
       {figure.assumptions && figure.assumptions.length > 0 && (
         <Part title="Assumes">
@@ -60,7 +61,7 @@ export function Behind({ figure, all }: { figure: Figure; all: Figure[] }) {
           </ul>
         </Part>
       )}
-      {figure.source && figure.kind !== 'calculated' && (
+      {figure.source && figure.kind !== 'calculated' && figure.kind !== 'assumed' && (
         <Part title="Source">
           <span className="block">{figure.source}</span>
           <span className="block text-fg-secondary">{[figure.publisher, figure.published].filter(Boolean).join(', ')}</span>
