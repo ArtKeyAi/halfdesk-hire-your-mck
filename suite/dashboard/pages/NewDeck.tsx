@@ -1,8 +1,9 @@
-import { Button, Field, formatBytes, importDropped, importFiles, Input, LoadingButton, Notice, Page, runAction, Segmented, startRun, Switch, Textarea, UploadIcon, usePages, useParameters, XIcon } from '@halfdesk/dashboard';
+import { Button, Field, formatBytes, importDropped, importFiles, Input, LoadingButton, Notice, Page, runAction, Segmented, startRun, Switch, Textarea, UploadIcon, useParameters, XIcon } from '@halfdesk/dashboard';
 import { useEffect, useState, type DragEvent } from 'react';
 import { Chips, Choice } from '../components/Choice';
 import { Looks } from '../components/Looks';
 import { act, LOOKS, say, useDeckRuns, type Kind, type Look } from '../lib/decks';
+import { useNav } from '../lib/nav';
 
 const KINDS: { kind: Kind; title: string; text: string; aside: string; ask: string; example: string }[] = [
   { kind: 'full', title: 'Full deck', text: 'Every slide finished, every number with its source.', aside: 'around 10 slides', ask: 'What has to be decided?', example: 'Our board has to decide whether to open a second warehouse in 2027, and where. We ship 40,000 parcels a month, most of them to the East Coast.' },
@@ -17,7 +18,7 @@ type Added = { path: string; name: string; size: number };
 
 export function NewDeck({ kind, onKind }: { kind: Kind; onKind: (kind: Kind) => void }) {
   const parameters = useParameters().data;
-  const pages = usePages();
+  const nav = useNav();
   const running = useDeckRuns();
   const [name, setName] = useState('');
   const [brief, setBrief] = useState('');
@@ -71,7 +72,7 @@ export function NewDeck({ kind, onKind }: { kind: Kind; onKind: (kind: Kind) => 
       setBrief('');
       setFiles([]);
       setPasted(null);
-      pages.go('decks');
+      nav.go('decks');
     } catch (e) {
       setError(say(e));
     }

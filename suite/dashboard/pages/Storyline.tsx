@@ -1,4 +1,4 @@
-import { Button, ChevronDownIcon, ChevronUpIcon, formatCount, Grid, LoadingButton, Notice, Page, Section, startRun, StatusDot, Textarea, UndoIcon, useJsonFile, usePages, XIcon } from '@halfdesk/dashboard';
+import { Button, ChevronDownIcon, ChevronUpIcon, formatCount, Grid, LoadingButton, Notice, Page, Section, startRun, StatusDot, Textarea, UndoIcon, useJsonFile, XIcon } from '@halfdesk/dashboard';
 import { useEffect, useState } from 'react';
 import { Ask } from '../components/Ask';
 import { Back } from '../components/Back';
@@ -24,7 +24,6 @@ export function Storyline({ deck, entry }: { deck: Deck; entry: Entry }) {
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const runs = useDeckRuns(entry.id);
-  const pages = usePages();
   const nav = useNav();
   const locked = runs.length > 0;
   const proof = deck.slides.filter((slide) => slide.role === 'content' || slide.role === 'backup');
@@ -55,7 +54,7 @@ export function Storyline({ deck, entry }: { deck: Deck; entry: Entry }) {
     if ((await save()) && what === 'build') {
       try {
         await startRun({ workflow: finishing(deck), inputs: { deck: entry.id } });
-        pages.go('decks');
+        nav.go('decks');
       } catch (e) {
         setError(say(e));
       }

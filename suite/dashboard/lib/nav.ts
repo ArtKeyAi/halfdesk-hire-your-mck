@@ -2,13 +2,19 @@ import { createContext, useContext } from 'react';
 
 export type Tab = 'storyline' | 'slides' | 'sources';
 
-/** The deck that is open, and which part of it shows. */
+/** The page a deck is on: `deck:` and its folder's name. */
+export const pageOf = (deck: string) => `deck:${deck}`;
+
+/** Where the person is: a page of the sidebar, and in a deck which part of it. */
 export type Nav = {
-  deck: string | null;
-  tab: Tab;
+  /** 'decks', 'new', 'settings' or a deck's page. */
+  page: string;
+  /** Null until the deck is read: then it opens on the part that fits where it stands. */
+  tab: Tab | null;
   slide: string | null;
-  /** Opens a deck on its own page. Call `usePages().go('deck')` with it. */
-  open: (deck: string, tab: Tab) => void;
+  go: (page: string) => void;
+  /** Opens a deck, on a part of it or on the one that fits. */
+  open: (deck: string, tab?: Tab) => void;
   show: (tab: Tab, slide?: string) => void;
   pick: (slide: string) => void;
 };

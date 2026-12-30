@@ -23,7 +23,7 @@ export function facts(deck: Deck): string {
   return `${slides}, ${plural(numbers, 'number', 'numbers')}${estimates > 0 ? estimates === 1 ? ', 1 an estimate' : `, ${estimates} of them estimates` : numbers > 0 && gaps === 0 ? ', all traced' : ''}`;
 }
 
-export function DeckCard({ entry, onOpen }: { entry: Entry; onOpen: (deck: Deck) => void }) {
+export function DeckCard({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
   const { data: deck, error } = useDeck(entry);
   const working = useDeckRuns(entry.id).length > 0;
   const [removing, setRemoving] = useState(false);
@@ -32,8 +32,8 @@ export function DeckCard({ entry, onOpen }: { entry: Entry; onOpen: (deck: Deck)
   const face = pictureOf(entry, faceOf(deck));
   const state = standing(deck, working, entry.sample);
   return (
-    <div className="relative min-w-0">
-      <button type="button" onClick={() => onOpen(deck)} className="flex w-full min-w-0 flex-col overflow-hidden rounded-md border border-border text-left hover:bg-bg-subtle transition-colors duration-120">
+    <div className="relative flex min-w-0 flex-col">
+      <button type="button" onClick={onOpen} className="flex w-full min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-border text-left hover:bg-bg-subtle transition-colors duration-120">
         <span className="block w-full border-b border-border" style={{ aspectRatio: '16 / 9', background: '#fff' }}>
           {face ? (
             <img src={face} alt="" className="block h-full w-full object-cover" />
@@ -44,10 +44,10 @@ export function DeckCard({ entry, onOpen }: { entry: Entry; onOpen: (deck: Deck)
             </span>
           )}
         </span>
-        <span className="flex w-full flex-col gap-1 p-4">
+        <span className="flex w-full flex-1 flex-col gap-1 p-4">
           <span className="line-clamp-2 text-title-sm" title={deck.title}>{deck.title}</span>
           <span className="truncate text-body text-fg-secondary">{facts(deck)}</span>
-          <span className="mt-1 flex items-center justify-between gap-3 text-caption text-fg-secondary">
+          <span className="flex items-center justify-between gap-3 text-caption text-fg-secondary" style={{ marginTop: 'auto', paddingTop: 4 }}>
             <span className="inline-flex items-center gap-1.5">
               <StatusDot tone={state.tone} /> {state.word}
             </span>
