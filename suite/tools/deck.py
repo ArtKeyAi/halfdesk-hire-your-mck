@@ -4,6 +4,8 @@
     status                          whether the slide tools are ready on this computer
     prepare                         gets them ready (the first time only)
     start   <brief json>            makes a deck's folder from the New deck form
+    ask     <deck> <questions json>  what the brief leaves out, for the person to answer
+    answer  <deck> <answers json>    what they answered, one for each question
     build   <deck> <changes> <final> takes changes in, checks, draws, and says what to fix
     read    <deck> <places> <find>  a source's own words
     slide   <deck> <slide>          one slide with its numbers and sources
@@ -82,7 +84,7 @@ def save(path: Path, data, indent=None) -> None:
             time.sleep(0.05)
 
 
-LOGGED = ('build', 'read', 'slide', 'types', 'edit', 'theme', 'undo')
+LOGGED = ('ask', 'build', 'read', 'slide', 'types', 'edit', 'theme', 'undo')
 
 
 def log(data: dict) -> None:
@@ -398,6 +400,58 @@ def cmd_start(raw: str) -> int:
     return answer({'ok': True, 'deck': slug}, f'Started {brief["name"]}')
 
 
+def short(value, most: int) -> str:
+    text = ' '.join(str(value or '').split())
+    return text if len(text) <= most else text[:most - 1].rstrip() + '…'
+
+
+def cmd_ask(deck: str, raw: str) -> int:
+    """Up to four things only the person knows. The app shows them; the run ends, and the next one has the answers."""
+    folder = folder_of(deck)
+    brief = load(folder / 'brief.json', {})
+    if brief.get('answers') is not None:
+        raise Refused('The person has answered already: see answers in brief.json. Don\'t ask again, go on with the storyline.')
+    if brief.get('kind') == 'compile':
+        raise Refused('A finished analysis is the source of truth: ask nothing, and put it on slides.')
+    if (load(folder / 'deck.json') or {}).get('slides'):
+        raise Refused('The storyline is written already. The time to ask is before it: decide, and say what you assumed.')
+    try:
+        asked = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise Refused(f'The questions are not valid JSON ({e}).') from None
+    rows = asked.get('questions') if isinstance(asked, dict) else asked
+    places = re.compile(r'^\W*(?:where|(?:in )?(?:which|what) (?:country|region|state|city|place|location|market))\b', re.I)
+    questions = []
+    for row in rows if isinstance(rows, list) else []:
+        row = {'ask': row} if isinstance(row, str) else row
+        if isinstance(row, dict) and str(row.get('ask') or '').strip():
+            options = row.get('options') if isinstance(row.get('options'), list) else []
+            questions.append({'ask': short(row['ask'], 180), 'options': [short(o, 60) for o in options if str(o).strip()][:4], **({'assume': short(row['assume'], 180)} if row.get('assume') and not places.match(str(row['ask'])) else {})})
+    if not questions:
+        raise Refused('Send the questions as [{"ask": "...", "options": ["...", "..."], "assume": "..."}].')
+    seen = load(folder / 'view.json', {})
+    seen.update(stage='questions', questions=questions[:4])
+    save(folder / 'view.json', seen)
+    return answer({'ok': True, 'asked': len(questions[:4]), 'note': 'The person sees them now. End the run here, with one short sentence. The answers come with the next run.'}, f'Asked {len(questions[:4])}')
+
+
+def cmd_answer(deck: str, raw: str) -> int:
+    folder = folder_of(deck)
+    given, seen, brief = json.loads(raw), load(folder / 'view.json', {}), load(folder / 'brief.json', {})
+    questions = seen.pop('questions', None) or []
+    if not questions:
+        raise Refused('There is no open question on this deck.')
+    given = [str(g or '').strip() for g in given] + [''] * len(questions)
+    for q, g in zip(questions, given):
+        if not g and not q.get('assume'):
+            raise Refused(f'This one needs your answer: {q["ask"]}')
+    brief['answers'] = [{'ask': q['ask'], **({'answer': g} if g else {'assume': q['assume']})} for q, g in zip(questions, given)]
+    seen['stage'] = 'empty'
+    save(folder / 'brief.json', brief, 1)
+    save(folder / 'view.json', seen)
+    return answer({'ok': True}, 'Answered')
+
+
 def say_found(found: list[dict], ghosts: bool) -> dict:
     """What an agent gets of the checks: what to fix, and what to weigh, in few words."""
     line = lambda p: (f'slide {p["slide"]}: ' if p.get('slide') else '') + p['text']  # noqa: E731
@@ -621,9 +675,9 @@ def cmd_remove(deck: str) -> int:
     return answer({'ok': True}, 'Moved to the trash folder')
 
 
-COMMANDS = {'status': cmd_status, 'prepare': cmd_prepare, 'start': cmd_start, 'build': cmd_build, 'read': cmd_read, 'slide': cmd_slide, 'types': cmd_types,
+COMMANDS = {'status': cmd_status, 'prepare': cmd_prepare, 'start': cmd_start, 'ask': cmd_ask, 'answer': cmd_answer, 'build': cmd_build, 'read': cmd_read, 'slide': cmd_slide, 'types': cmd_types,
             'edit': cmd_edit, 'theme': cmd_theme, 'keep': cmd_keep, 'undo': cmd_undo, 'remove': cmd_remove}
-PLAIN = {'status', 'prepare', 'start', 'keep', 'remove'}  # these need no packages
+PLAIN = {'status', 'prepare', 'start', 'ask', 'answer', 'keep', 'remove'}  # these need no packages
 
 
 def main() -> int:

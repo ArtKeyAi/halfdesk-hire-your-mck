@@ -7,6 +7,7 @@ export function standing(deck: Deck, working: boolean, sample: boolean): { tone:
   if (working) return { tone: 'running', word: 'Working on it' };
   if (sample) return { tone: 'idle', word: 'Sample' };
   if (deck.stage === 'empty') return { tone: 'idle', word: 'Not started' };
+  if (deck.stage === 'questions') return { tone: 'waiting', word: deck.questions.length === 1 ? 'Asks you one thing' : `Asks you ${deck.questions.length} things` };
   if (deck.stage === 'storyline') return { tone: 'waiting', word: 'Read the storyline' };
   if (deck.stage === 'part') return { tone: 'waiting', word: 'Not finished' };
   if (deck.kind !== 'storyline' && deck.counts.gaps > 0) return { tone: 'waiting', word: deck.counts.gaps === 1 ? '1 number open' : `${deck.counts.gaps} numbers open` };

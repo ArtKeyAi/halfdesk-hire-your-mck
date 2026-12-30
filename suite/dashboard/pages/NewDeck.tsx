@@ -15,7 +15,7 @@ const READERS = ['The board: approve or reject', 'The CEO: decide', 'Leadership 
 const ACCEPT = ['pdf', 'docx', 'pptx', 'xlsx', 'csv', 'txt', 'md'];
 type Added = { path: string; name: string; size: number };
 
-export function NewDeck({ kind, onKind, onStarted }: { kind: Kind; onKind: (kind: Kind) => void; onStarted: (id: string) => void }) {
+export function NewDeck({ kind, onKind }: { kind: Kind; onKind: (kind: Kind) => void }) {
   const parameters = useParameters().data;
   const pages = usePages();
   const running = useDeckRuns();
@@ -67,7 +67,6 @@ export function NewDeck({ kind, onKind, onStarted }: { kind: Kind; onKind: (kind
         }),
       });
       await startRun({ workflow: 'new-deck', inputs: { deck } });
-      onStarted(deck);
       setName('');
       setBrief('');
       setFiles([]);
@@ -189,7 +188,7 @@ export function NewDeck({ kind, onKind, onStarted }: { kind: Kind; onKind: (kind
             <LoadingButton type="submit" variant="primary" loading={busy} disabled={missing !== null}>
               {kind === 'slide' ? 'Make the slide' : kind === 'compile' ? 'Make the deck' : pause || kind === 'storyline' ? 'Write the storyline' : 'Make the deck'}
             </LoadingButton>
-            <span className="text-caption text-fg-secondary">{missing ?? tools ?? (running.length > 0 ? 'Another deck is being worked on. This one starts beside it.' : '')}</span>
+            <span className="text-caption text-fg-secondary">{missing ?? tools ?? (running.length > 0 ? 'Another deck is being worked on. This one starts beside it.' : kind === 'compile' ? '' : 'If your brief leaves out something the answer depends on, it asks you first.')}</span>
           </div>
         </form>
 

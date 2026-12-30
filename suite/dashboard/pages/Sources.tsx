@@ -1,9 +1,10 @@
-import { Button, ExportButton, formatCount, LoadingButton, Metric, Metrics, Notice, openFile, Page, SearchInput, Section, Segmented, Sheet, StatusDot, Table, Textarea, Toolbar, usePages } from '@halfdesk/dashboard';
+import { Button, ExportButton, formatCount, LoadingButton, Metric, Metrics, Notice, openFile, Page, SearchInput, Section, Segmented, Sheet, StatusDot, Table, Textarea, Toolbar } from '@halfdesk/dashboard';
 import { useState } from 'react';
-import { DeckPicker, WithDeck } from '../components/DeckPicker';
+import { DeckTabs } from '../components/DeckTabs';
 import { Behind, KIND, named, trust } from '../components/Figures';
 import { Progress } from '../components/Progress';
 import { useDeckRuns, type Deck, type Entry, type Figure } from '../lib/decks';
+import { useNav } from '../lib/nav';
 import { fileName, useFill } from './Slides';
 
 type Filter = 'all' | 'key' | 'web' | 'worked' | 'check';
@@ -16,22 +17,14 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 const doubt = (figure: Figure) => figure.checked === 'not_found' || figure.checked === 'unreachable' || figure.grade === 'C';
 
-export function Sources({ chosen, onChoose, onSlide }: { chosen: string | null; onChoose: (id: string) => void; onSlide: (id: string) => void }) {
-  return (
-    <WithDeck title="Sources" chosen={chosen}>
-      {(deck, entry, decks) => <Book key={entry.id} deck={deck} entry={entry} decks={decks} onChoose={onChoose} onSlide={onSlide} />}
-    </WithDeck>
-  );
-}
-
-function Book({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: Entry; decks: Entry[]; onChoose: (id: string) => void; onSlide: (id: string) => void }) {
+export function Sources({ deck, entry }: { deck: Deck; entry: Entry }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<Figure | null>(null);
   const [error, setError] = useState<string | null>(null);
   const runs = useDeckRuns(entry.id);
-  const pages = usePages();
+  const nav = useNav();
   const { counts } = deck;
   const used = deck.numbers.filter((figure) => figure.pages.length > 0 || figure.kind !== 'calculated');
   const find = search.trim().toLowerCase();
@@ -44,14 +37,11 @@ function Book({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: En
   const book = deck.files.xlsx;
   const show = (page: number) => {
     const slide = deck.slides[page - 1];
-    if (!slide) return;
-    onChoose(entry.id);
-    onSlide(slide.id);
-    pages.go('slides');
+    if (slide) nav.show('slides', slide.id);
   };
   return (
     <Page
-      title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />}
+      title={deck.title}
       description="Every number on the slides, where it comes from, and what still has to be found."
       actions={
         <>
@@ -60,6 +50,7 @@ function Book({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: En
         </>
       }
     >
+      <DeckTabs />
       {runs.map((run) => <Progress key={run.id} run={run} />)}
       {error && <Notice tone="failed">{error}</Notice>}
       <Metrics>

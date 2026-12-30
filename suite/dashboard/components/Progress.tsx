@@ -28,7 +28,7 @@ function where(run: RunInfo, deck: Deck | undefined, straight: boolean): { steps
 
 /** How long this kind of work usually takes, so nobody wonders whether it hangs. */
 function usual(run: RunInfo, deck: Deck | undefined, straight: boolean): string | null {
-  if (run.workflow === 'new-deck' && !straight) return deck?.kind === 'deep' ? null : 'usually 1 to 2 minutes';
+  if (run.workflow === 'new-deck' && !straight) return deck?.kind === 'deep' ? null : 'usually 1 to 3 minutes';
   if (run.workflow !== 'build-deck' && run.workflow !== 'new-deck') return null;
   return deck?.kind === 'deep' ? 'a deep deck takes a while' : deck?.kind === 'compile' ? 'usually 3 to 6 minutes' : deck?.kind === 'slide' ? null : 'usually 5 to 12 minutes';
 }

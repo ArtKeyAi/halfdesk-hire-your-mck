@@ -87,6 +87,26 @@ actions:
       brief: { type: longText, title: Brief, required: true }
     quick: true
     timeout: 60
+  deck-ask:
+    title: Ask before the storyline
+    description: "Shows the person up to 4 questions the brief leaves open, before anything is written. JSON: [{ask, options, assume}]. End the run after it."
+    run: tools/deck.py
+    args: [ask, '{{inputs.deck}}', '{{inputs.questions}}']
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+      questions: { type: longText, title: Questions, required: true }
+    quick: true
+    timeout: 30
+  deck-answer:
+    title: Save the answers
+    description: Saves what the person answered on the page, as JSON, one answer for each question. The app calls it; agents don't.
+    run: tools/deck.py
+    args: [answer, '{{inputs.deck}}', '{{inputs.answers}}']
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+      answers: { type: longText, title: Answers, required: true }
+    quick: true
+    timeout: 30
   deck-build:
     title: Build the deck
     description: "The one way to write a deck. Takes changes as JSON by id (meta, storyline, summary, sections, slides, data_points, sources, decision_audit, compile, problem, issue_tree, remove, order), checks them, draws the .pptx, the workbook and the pictures, and answers with what to fix. final true also opens every source again and ends the work."
@@ -187,7 +207,8 @@ workflows:
     inputs:
       deck: { type: text, title: Deck, required: true }
     instructions: >-
-      Start with the brief, decks/<deck>/brief.json. For kind full, storyline and deep, write the storyline as AGENTS.md
+      Start with the brief, decks/<deck>/brief.json. Unless it has answers already, first do "What the brief leaves out"
+      in AGENTS.md: when something is missing, ask with deck-ask and end the run there. Then, for kind full, storyline and deep, write the storyline as AGENTS.md
       says; when the brief has "straight": true, go on in the same run and finish the deck, otherwise stop there: the
       person reads the titles first. For kind slide and compile, follow their own part of AGENTS.md to the finished slides.
       If decks/<deck>/deck.json is there already, an earlier run was stopped: keep what is good in it and do the rest.

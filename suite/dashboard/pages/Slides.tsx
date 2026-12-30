@@ -1,31 +1,24 @@
-import { Button, ChevronLeftIcon, ChevronRightIcon, ExportButton, LoadingButton, Notice, openFile, Page, PlayIcon, Popover, PopoverContent, PopoverTrigger, Segmented, Sheet, startRun, StatusDot, usePages } from '@halfdesk/dashboard';
+import { Button, ChevronLeftIcon, ChevronRightIcon, ExportButton, LoadingButton, Notice, openFile, Page, PlayIcon, Popover, PopoverContent, PopoverTrigger, Segmented, Sheet, startRun, StatusDot } from '@halfdesk/dashboard';
 import { useEffect, useRef, useState } from 'react';
 import { Ask } from '../components/Ask';
 import { Back } from '../components/Back';
-import { DeckPicker, WithDeck } from '../components/DeckPicker';
+import { DeckTabs } from '../components/DeckTabs';
 import { Behind, KIND, named, trust } from '../components/Figures';
 import { LastWord } from '../components/LastWord';
 import { LookPicture, Looks } from '../components/Looks';
 import { Present } from '../components/Present';
 import { Progress } from '../components/Progress';
 import { act, finishing, LOOKS, pictureOf, say, useDeckRuns, type Deck, type Entry, type Figure, type Look, type Slide } from '../lib/decks';
-
-export function Slides({ chosen, onChoose, slide, onSlide }: { chosen: string | null; onChoose: (id: string) => void; slide: string | null; onSlide: (id: string) => void }) {
-  return (
-    <WithDeck title="Slides" chosen={chosen}>
-      {(deck, entry, decks) => <Viewer key={entry.id} deck={deck} entry={entry} decks={decks} onChoose={onChoose} slide={slide} onSlide={onSlide} />}
-    </WithDeck>
-  );
-}
+import { useNav } from '../lib/nav';
 
 const IDEAS: Record<string, string[]> = {
   content: ['Use another kind of chart', 'Shorter title', 'Less text', 'Compare with last year'],
   other: ['Shorter', 'Plainer words'],
 };
 
-function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: Deck; entry: Entry; decks: Entry[]; onChoose: (id: string) => void; slide: string | null; onSlide: (id: string) => void }) {
+export function Slides({ deck, entry }: { deck: Deck; entry: Entry }) {
   const runs = useDeckRuns(entry.id);
-  const pages = usePages();
+  const { slide: at, pick: onSlide, show: turnTo } = useNav();
   const [side, setSide] = useState<'change' | 'numbers'>('numbers');
   const [shown, setShown] = useState<Figure | null>(null);
   const [presenting, setPresenting] = useState(false);
@@ -60,9 +53,10 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
 
   if (!slide)
     return (
-      <Page title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />}>
+      <Page title={deck.title}>
+        <DeckTabs />
         {runs.map((run) => <Progress key={run.id} run={run} />)}
-        {runs.length === 0 && <Notice tone="neutral"><span className="flex flex-wrap items-center gap-3">There are no slides yet. <Button size="sm" onClick={() => pages.go('storyline')}>Go to the storyline</Button></span></Notice>}
+        {runs.length === 0 && <Notice tone="neutral"><span className="flex flex-wrap items-center gap-3">There are no slides yet. <Button size="sm" onClick={() => turnTo('storyline')}>Go to the storyline</Button></span></Notice>}
       </Page>
     );
   const open = () => {
@@ -71,7 +65,7 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
   };
   return (
     <Page
-      title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />}
+      title={deck.title}
       description={deck.stage === 'storyline' ? 'The storyline as slides: each box still has to be filled.' : deck.subtitle || undefined}
       actions={
         <>
@@ -83,11 +77,12 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
         </>
       }
     >
+      <DeckTabs />
       {runs.map((run) => <Progress key={run.id} run={run} />)}
       <LastWord deck={entry.id} />
       {deck.stage === 'storyline' && deck.kind !== 'storyline' && runs.length === 0 && (
         <Notice tone="neutral">
-          <span className="flex flex-wrap items-center gap-3">These slides have no data yet. <Button size="sm" onClick={() => pages.go('storyline')}>Read the storyline</Button></span>
+          <span className="flex flex-wrap items-center gap-3">These slides have no data yet. <Button size="sm" onClick={() => turnTo('storyline')}>Read the storyline</Button></span>
         </Notice>
       )}
       {deck.stage === 'part' && !entry.sample && runs.length === 0 && (

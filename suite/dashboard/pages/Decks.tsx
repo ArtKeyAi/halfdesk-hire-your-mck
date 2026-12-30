@@ -1,7 +1,9 @@
 import { Button, ErrorBoundary, Notice, Page, Section, SetupChecklist, Skeleton, usePages } from '@halfdesk/dashboard';
 import { DeckCard } from '../components/DeckCard';
 import { Progress } from '../components/Progress';
+import { Asking } from '../components/Questions';
 import { pictureOf, useDeck, useDeckRuns, useDecks, type Deck, type Entry, type Kind } from '../lib/decks';
+import { useNav } from '../lib/nav';
 
 const WAYS: { kind: Kind; title: string; text: string }[] = [
   { kind: 'full', title: 'Make a full deck', text: 'From a decision to finished slides, with the data looked up for you.' },
@@ -28,17 +30,18 @@ function Sample({ entry, onOpen }: { entry: Entry; onOpen: (deck: Deck) => void 
   );
 }
 
-export function Decks({ onChoose, onKind }: { onChoose: (id: string) => void; onKind: (kind: Kind) => void }) {
+export function Decks({ onKind }: { onKind: (kind: Kind) => void }) {
   const { decks, own, loading, error } = useDecks();
   const runs = useDeckRuns();
   const pages = usePages();
+  const nav = useNav();
   const open = (entry: Entry) => (deck: Deck) => {
-    onChoose(entry.id);
-    pages.go(deck.stage === 'storyline' || deck.stage === 'empty' ? 'storyline' : 'slides');
+    nav.open(entry.id, ['storyline', 'empty', 'questions'].includes(deck.stage) ? 'storyline' : 'slides');
+    pages.go('deck');
   };
   const show = (id: string) => {
-    onChoose(id);
-    pages.go('slides');
+    nav.open(id, 'slides');
+    pages.go('deck');
   };
   const start = (kind: Kind) => {
     onKind(kind);
@@ -61,6 +64,7 @@ export function Decks({ onChoose, onKind }: { onChoose: (id: string) => void; on
         </div>
       )}
       {runs.map((run) => <Progress key={run.id} run={run} onOpen={show} />)}
+      {decks.filter((entry) => !entry.sample).map((entry) => <Asking key={entry.id} entry={entry} />)}
       {loading ? (
         <Skeleton className="h-64 w-full" />
       ) : (

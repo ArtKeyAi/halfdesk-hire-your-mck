@@ -1,32 +1,31 @@
-import { Button, ChevronDownIcon, ChevronUpIcon, formatCount, Grid, LoadingButton, Notice, Page, Section, startRun, StatusDot, Textarea, UndoIcon, usePages, XIcon } from '@halfdesk/dashboard';
-import { useState } from 'react';
+import { Button, ChevronDownIcon, ChevronUpIcon, formatCount, Grid, LoadingButton, Notice, Page, Section, startRun, StatusDot, Textarea, UndoIcon, useJsonFile, usePages, XIcon } from '@halfdesk/dashboard';
+import { useEffect, useState } from 'react';
 import { Ask } from '../components/Ask';
 import { Back } from '../components/Back';
-import { DeckPicker, WithDeck } from '../components/DeckPicker';
+import { DeckTabs } from '../components/DeckTabs';
 import { LastWord } from '../components/LastWord';
 import { Progress } from '../components/Progress';
+import { Questions } from '../components/Questions';
 import { act, finishing, pictureOf, say, useDeckRuns, type Deck, type Entry, type Slide } from '../lib/decks';
-
-export function Storyline({ chosen, onChoose, onSlide }: { chosen: string | null; onChoose: (id: string) => void; onSlide: (id: string) => void }) {
-  return (
-    <WithDeck title="Storyline" chosen={chosen}>
-      {(deck, entry, decks) => <Editor key={entry.id} deck={deck} entry={entry} decks={decks} onChoose={onChoose} onSlide={onSlide} />}
-    </WithDeck>
-  );
-}
+import { useNav } from '../lib/nav';
 
 type Edits = { titles: Record<string, string>; summary: Record<string, string>; thought: string | null; remove: string[]; order: string[] | null };
 const CLEAN: Edits = { titles: {}, summary: {}, thought: null, remove: [], order: null };
+/** Edits not saved yet, by deck and version, so a look at the slides doesn't lose them. */
+const unsaved = new Map<string, Edits>();
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
-function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: Entry; decks: Entry[]; onChoose: (id: string) => void; onSlide: (id: string) => void }) {
-  const [edits, setEdits] = useState<Edits>(CLEAN);
+export function Storyline({ deck, entry }: { deck: Deck; entry: Entry }) {
+  const version = `${entry.id} ${deck.built ?? ''}`;
+  const [edits, setEdits] = useState<Edits>(() => unsaved.get(version) ?? CLEAN);
+  useEffect(() => void unsaved.set(version, edits), [version, edits]);
   const [looking, setLooking] = useState<string | null>(null);
   const [busy, setBusy] = useState<'save' | 'build' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const runs = useDeckRuns(entry.id);
   const pages = usePages();
+  const nav = useNav();
   const locked = runs.length > 0;
   const proof = deck.slides.filter((slide) => slide.role === 'content' || slide.role === 'backup');
   const order = edits.order ?? proof.map((slide) => slide.id);
@@ -75,9 +74,11 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
 
   if (proof.length === 0)
     return (
-      <Page title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />} description="The storyline shows up here as soon as it’s written.">
+      <Page title={deck.title} description="The storyline shows up here as soon as it’s written.">
+        <DeckTabs />
         {runs.map((run) => <Progress key={run.id} run={run} />)}
-        {!locked && (
+        <Questions deck={deck} entry={entry} />
+        {!locked && deck.questions.length === 0 && (
           <Notice tone="neutral">
             <span className="flex flex-wrap items-center gap-3">
               Your brief is saved, and nothing is written yet.
@@ -90,7 +91,7 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
     );
   return (
     <Page
-      title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />}
+      title={deck.title}
       description={waiting ? 'Read only the titles. If they make the case, build the deck. If not, this is the cheapest moment to change it.' : 'The argument, title by title. Edit any line: the slides are drawn again in a few seconds.'}
       actions={
         <>
@@ -99,6 +100,7 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
         </>
       }
     >
+      <DeckTabs />
       {runs.map((run) => <Progress key={run.id} run={run} />)}
       <LastWord deck={entry.id} />
       {error && <Notice tone="failed">{error}</Notice>}
@@ -153,11 +155,7 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
               <button
                 type="button"
                 aria-label={`Open slide ${shown.page}`}
-                onClick={() => {
-                  onChoose(entry.id);
-                  onSlide(shown.id);
-                  pages.go('slides');
-                }}
+                onClick={() => nav.show('slides', shown.id)}
                 className="block w-full overflow-hidden rounded-md border border-border"
               >
                 <img src={pictureOf(entry, shown) ?? ''} alt={`Slide ${shown.page}: ${shown.title}`} className="block w-full" />
@@ -185,6 +183,7 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
       )}
       {deck.kept && <Differences deck={deck} />}
       {deck.audit && <Tested deck={deck} />}
+      {!entry.sample && <Told deck={entry.id} />}
       <Section title="Change the story">
         <Ask
           deck={entry.id}
@@ -197,6 +196,24 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
         />
       </Section>
     </Page>
+  );
+}
+
+/** What the person answered before the storyline was written, and what was assumed where they didn't. */
+function Told({ deck }: { deck: string }) {
+  const answers = useJsonFile<{ answers?: { ask: string; answer?: string; assume?: string }[] }>(`decks/${deck}/brief.json`).data?.answers ?? [];
+  if (answers.length === 0) return null;
+  return (
+    <Section title="What it goes by" description="Your answers. If one is wrong, say so below and the story changes with it.">
+      <dl className="divide-y divide-border rounded-md border border-border">
+        {answers.map((item) => (
+          <div key={item.ask} className="px-4 py-3 text-body">
+            <dt className="text-pretty text-fg-secondary">{item.ask}</dt>
+            <dd className="mt-0.5 text-pretty">{item.answer ? item.answer : <><span className="font-medium">Assumed:</span> {item.assume ?? 'nothing'}</>}</dd>
+          </div>
+        ))}
+      </dl>
+    </Section>
   );
 }
 

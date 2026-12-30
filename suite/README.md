@@ -10,11 +10,11 @@ desktop app around it.
 
 | Page | What you do there |
 |---|---|
-| **Decks** | Every deck with where it stands, and what is being worked on now. A finished sample is there from the start. |
-| **New deck** | What you need (a full deck, a finished analysis restyled, a storyline, one slide or a deep deck), the question, your files, who it's for, and the look. |
-| **Storyline** | The argument, title by title. Edit any line, move or remove slides, then build the deck. Below it: the questions you'll be asked, and what was found wrong in an analysis you gave. |
-| **Slides** | Every slide as a picture, with the numbers on it and where they come from. Ask for a change to one slide, switch the look, present, or open it in PowerPoint. |
-| **Sources** | Every number: its source, the quoted words, how it's worked out, and what still has to be found. |
+| **Decks** | Every deck with where it stands, and what is being worked on now. Click one to open it. A finished sample is there from the start. |
+| **New deck** | What you need (a full deck, a finished analysis restyled, a storyline, one slide or a deep deck), the question, your files, who it's for, and the look. What the brief leaves out, such as the place, you're asked before it starts. |
+| **A deck: Storyline** | The argument, title by title. Edit any line, move or remove slides, then build the deck. Below it: the questions you'll be asked, and what was found wrong in an analysis you gave. |
+| **A deck: Slides** | Every slide as a picture, with the numbers on it and where they come from. Ask for a change to one slide, switch the look, present, or open it in PowerPoint. |
+| **A deck: Sources** | Every number: its source, the quoted words, how it's worked out, and what still has to be found. |
 | **Settings** | Your company, a line for the cover, the look new decks start with. |
 
 ## What it needs
@@ -27,7 +27,7 @@ desktop app around it.
 ## What to expect
 
 - Measured on Windows 11 with Claude Code: a finished 11-slide deck took 7 minutes in one go, and 10 to 12 with a stop to read the
-  storyline (a little over a minute for the storyline itself). A one-page Word memo became 11 slides in 3 and a half minutes. A change to one
+  storyline (1 to 3 minutes for the storyline itself). A one-page Word memo became 11 slides in 3 and a half minutes. A change to one
   slide took 36 to 48 seconds. Switching the look, or editing titles yourself, takes about 3 seconds and uses no AI.
 - A deep deck of 30 to 60 slides takes much longer.
 - A number from the web is looked up on its page a second time before the deck is finished. That shows the words are there. It doesn't show

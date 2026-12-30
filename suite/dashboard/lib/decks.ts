@@ -3,7 +3,9 @@ import { useEffect, useMemo } from 'react';
 
 export type Look = 'navy' | 'crimson' | 'forest' | 'mono' | 'vivid' | 'slate' | 'terracotta';
 export type Kind = 'full' | 'compile' | 'storyline' | 'slide' | 'deep';
-export type Stage = 'empty' | 'storyline' | 'part' | 'ready';
+export type Stage = 'empty' | 'questions' | 'storyline' | 'part' | 'ready';
+/** Something only the person knows, and what is taken for granted when they leave it empty. */
+export type Question = { ask: string; options: string[]; assume?: string };
 export type Slide = {
   page: number;
   id: string;
@@ -77,6 +79,7 @@ export type Deck = {
   audit: Audit | null;
   kept: Kept | null;
   problems: string[];
+  questions: Question[];
   files: { pptx?: string; xlsx?: string };
   built?: string;
   undo?: 'back' | 'forward';
@@ -113,6 +116,7 @@ export function asDeck(raw: unknown): Deck | undefined {
     audit: audit ? { breaks: text(audit.breaks), other: list(audit.other), base: text(audit.base), stress: text(audit.stress), ...(typeof audit.holds === 'boolean' ? { holds: audit.holds } : {}), gates: list(audit.gates) } : null,
     kept: isObject(raw.kept) ? { units: Number(raw.kept.units) || 0, corrected: list(raw.kept.corrected), unproven: list(raw.kept.unproven) } : null,
     problems: Array.isArray(raw.problems) ? raw.problems.map(String) : [],
+    questions: raw.stage === 'questions' ? list<Question>(raw.questions).map((item) => ({ ...item, ask: text(item.ask), options: item.options ?? [] })) : [],
     files: isObject(raw.files) ? raw.files : {},
     ...(typeof raw.built === 'string' ? { built: raw.built } : {}),
     ...(raw.undo === 'back' || raw.undo === 'forward' ? { undo: raw.undo } : {}),
