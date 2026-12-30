@@ -23,9 +23,9 @@ export function LookPicture({ look }: { look: L }) {
   );
 }
 
-export function Looks({ value, onPick, disabled = false, columns = 4 }: { value: Look; onPick: (look: Look) => void; disabled?: boolean; columns?: number }) {
+export function Looks({ value, onPick, disabled = false, columns = 4 }: { value: Look; onPick: (look: Look) => void; disabled?: boolean; columns?: number | 'fit' }) {
   return (
-    <div role="radiogroup" aria-label="Look" className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+    <div role="radiogroup" aria-label="Look" className="grid gap-3" style={{ gridTemplateColumns: columns === 'fit' ? 'repeat(auto-fill, minmax(96px, 1fr))' : `repeat(${columns}, minmax(0, 1fr))` }}>
       {LOOKS.map((look) => {
         const on = look.id === value;
         return (

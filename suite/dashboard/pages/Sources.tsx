@@ -1,7 +1,8 @@
-import { Button, ExportButton, formatCount, LoadingButton, Metric, Metrics, Notice, openFile, Page, SearchInput, Section, Segmented, Sheet, StatusDot, Table, Textarea, Toolbar, usePages } from '@halfdesk/dashboard';
+import { Button, ExportButton, formatCount, LoadingButton, Metric, Metrics, Notice, Page, SearchInput, Section, Segmented, Sheet, StatusDot, Table, Textarea, Toolbar, usePages } from '@halfdesk/dashboard';
 import { useState } from 'react';
 import { DeckPicker, WithDeck } from '../components/DeckPicker';
-import { Behind, KIND, trust } from '../components/Figures';
+import { Behind, KIND, named, trust } from '../components/Figures';
+import { useOpen } from '../components/OpenFile';
 import { Progress } from '../components/Progress';
 import { useDeckRuns, type Deck, type Entry, type Figure } from '../lib/decks';
 import { fileName, useFill } from './Slides';
@@ -29,7 +30,7 @@ function Book({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: En
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<Figure | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const file = useOpen('xlsx', `${entry.folder}/${deck.files.xlsx}`);
   const runs = useDeckRuns(entry.id);
   const pages = usePages();
   const { counts } = deck;
@@ -56,16 +57,16 @@ function Book({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: En
       actions={
         <>
           {book && <ExportButton name={`${fileName(deck.title)} sources.xlsx`} from={`${entry.folder}/${book}`}>Save the workbook</ExportButton>}
-          {book && <Button onClick={() => openFile({ path: `${entry.folder}/${book}` }).catch(() => setError('No program on this computer opens Excel files. Save the workbook and open it in Excel, Numbers or Google Sheets.'))}>Open in Excel</Button>}
+          {book && <LoadingButton loading={file.busy} onClick={file.open}>Open in Excel</LoadingButton>}
         </>
       }
     >
       {runs.map((run) => <Progress key={run.id} run={run} />)}
-      {error && <Notice tone="failed">{error}</Notice>}
+      {file.notice}
       <Metrics>
         <Metric label="Numbers on slides" value={formatCount(counts.numbers)} hint={counts.figures > 0 ? `Built on ${formatCount(counts.figures)} figures from ${counts.sources === 1 ? '1 source' : `${formatCount(counts.sources)} sources`}` : 'None yet'} />
         <Metric label="Found on their page" value={counts.web ? `${formatCount(counts.checked)} of ${formatCount(counts.web)}` : '–'} hint={counts.web ? 'Looked up a second time' : 'No numbers from the web'} />
-        <Metric label="Worked out" value={formatCount(counts.calculated + counts.estimates)} hint={counts.estimates > 0 ? `${formatCount(counts.estimates)} of them estimates` : 'With a live Excel formula'} />
+        <Metric label="Worked out" value={formatCount(counts.calculated + counts.estimates)} hint={counts.estimates > 0 ? counts.estimates === 1 ? '1 of them an estimate' : `${formatCount(counts.estimates)} of them estimates` : 'With a live Excel formula'} />
         <Metric label="Still open" value={<span className="inline-flex items-center gap-2">{formatCount(counts.gaps)}{counts.gaps > 0 && <StatusDot tone="waiting" />}</span>} hint={counts.gaps > 0 ? 'Shown as “?” on the slides' : 'No “?” left on a slide'} />
       </Metrics>
       {deck.gaps.length > 0 && <Open deck={deck} entry={entry} locked={runs.length > 0} onPage={show} />}
@@ -84,15 +85,15 @@ function Book({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: En
           empty={used.length === 0 ? 'No numbers yet. They come in when the deck is built.' : 'No number matches.'}
           columns={[
             { key: 'text', title: 'Number', width: '120px', value: (figure) => figure.text, render: (figure) => <span className="font-medium tabular-nums">{figure.text}</span> },
-            { key: 'label', title: 'What it is', value: (figure) => figure.label, render: (figure) => <>{figure.label}{figure.period ? <span className="text-fg-tertiary">{`, ${figure.period}`}</span> : null}</> },
+            { key: 'label', title: 'What it is', value: (figure) => figure.label, render: (figure) => <>{figure.label}{named(figure) ? <span className="text-fg-tertiary">{`, ${named(figure)}`}</span> : null}</> },
             { key: 'source', title: 'Where from', value: (figure) => figure.source ?? '', render: (figure) => (figure.kind === 'web' || figure.kind === 'yours' ? (figure.publisher ?? figure.source ?? '–') : KIND[figure.kind]) },
-            { key: 'state', title: 'Checked', width: '170px', value: (figure) => trust(figure).word, render: (figure) => <span className="inline-flex items-center gap-1.5"><StatusDot tone={trust(figure).tone} /> {trust(figure).word}</span> },
+            { key: 'state', title: 'Checked', width: '170px', value: (figure) => trust(figure).word, render: (figure) => <span className="inline-flex items-center gap-1.5 align-top"><StatusDot tone={trust(figure).tone} /> {trust(figure).word}</span> },
             { key: 'page', title: 'Page', width: '96px', numeric: true, value: (figure) => figure.pages[0] ?? 100 + (figure.behind?.[0] ?? 900), render: (figure) => (figure.pages.length ? figure.pages.slice(0, 3).join(', ') : figure.behind ? <span className="text-fg-tertiary" title={`Used to work out a number on page ${figure.behind[0]}`}>{`behind ${figure.behind[0]}`}</span> : '–') },
           ]}
         />
       </Section>
       <Sheet open={open && shown !== null} onOpenChange={setOpen} title="Where this number comes from" actions={shown && shown.pages.length > 0 ? <Button size="sm" onClick={() => show(shown.pages[0]!)}>{`Show on page ${shown.pages[0]}`}</Button> : undefined}>
-        {shown && <Behind figure={shown} />}
+        {shown && <Behind figure={shown} all={deck.numbers} />}
       </Sheet>
     </Page>
   );

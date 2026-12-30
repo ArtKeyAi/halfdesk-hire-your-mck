@@ -1,13 +1,15 @@
-import { Button, ChevronLeftIcon, ChevronRightIcon, ExportButton, LoadingButton, Notice, openFile, Page, PlayIcon, Popover, PopoverContent, PopoverTrigger, Segmented, Sheet, startRun, StatusDot, usePages } from '@halfdesk/dashboard';
+import { Button, ChevronLeftIcon, ChevronRightIcon, ExportButton, LoadingButton, Notice, Page, PlayIcon, Popover, PopoverContent, PopoverTrigger, Segmented, Sheet, startRun, StatusDot, usePages } from '@halfdesk/dashboard';
 import { useEffect, useRef, useState } from 'react';
 import { Ask } from '../components/Ask';
 import { Back } from '../components/Back';
 import { DeckPicker, WithDeck } from '../components/DeckPicker';
-import { Behind, KIND, trust } from '../components/Figures';
+import { Behind, KIND, named, trust } from '../components/Figures';
+import { LastWord } from '../components/LastWord';
 import { LookPicture, Looks } from '../components/Looks';
+import { useOpen } from '../components/OpenFile';
 import { Present } from '../components/Present';
 import { Progress } from '../components/Progress';
-import { act, LOOKS, pictureOf, say, useDeckRuns, type Deck, type Entry, type Figure, type Look, type Slide } from '../lib/decks';
+import { act, finishing, LOOKS, pictureOf, say, useDeckRuns, type Deck, type Entry, type Figure, type Look, type Slide } from '../lib/decks';
 
 export function Slides({ chosen, onChoose, slide, onSlide }: { chosen: string | null; onChoose: (id: string) => void; slide: string | null; onSlide: (id: string) => void }) {
   return (
@@ -28,6 +30,7 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
   const [side, setSide] = useState<'change' | 'numbers'>('numbers');
   const [shown, setShown] = useState<Figure | null>(null);
   const [presenting, setPresenting] = useState(false);
+  const file = useOpen('pptx', `${entry.folder}/${deck.files.pptx}`);
   const [error, setError] = useState<string | null>(null);
   const strip = useRef<HTMLDivElement>(null);
   const slides = deck.slides.filter((slide) => slide.picture);
@@ -38,7 +41,13 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
     if (next) onSlide(next.id);
   };
   useEffect(() => {
-    strip.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // Only the row of slides moves: scrollIntoView would move the page too, and hide its title in a small window.
+    const row = strip.current;
+    const box = row?.getBoundingClientRect();
+    const now = row?.querySelector('[aria-current="true"]')?.getBoundingClientRect();
+    if (!row || !box || !now) return;
+    if (now.left < box.left) row.scrollLeft -= box.left - now.left + 8;
+    else if (now.right > box.right) row.scrollLeft += now.right - box.right + 8;
   }, [slide?.id]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -55,14 +64,9 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
     return (
       <Page title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />}>
         {runs.map((run) => <Progress key={run.id} run={run} />)}
-        {runs.length === 0 && <Notice tone="neutral">The slides show up here once the storyline is written.</Notice>}
+        {runs.length === 0 && <Notice tone="neutral"><span className="flex flex-wrap items-center gap-3">There are no slides yet. <Button size="sm" onClick={() => pages.go('storyline')}>Go to the storyline</Button></span></Notice>}
       </Page>
     );
-  const file = deck.files.pptx;
-  const open = () => {
-    setError(null);
-    openFile({ path: `${entry.folder}/${file}` }).catch(() => setError('No program on this computer opens PowerPoint files. Save a copy and open it in PowerPoint, Keynote or Google Slides.'));
-  };
   return (
     <Page
       title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />}
@@ -72,18 +76,25 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
           <Back deck={deck} entry={entry} />
           <LookButton deck={deck} entry={entry} locked={runs.length > 0} />
           <Button onClick={() => setPresenting(true)}><PlayIcon /> Present</Button>
-          {file && <ExportButton name={`${fileName(deck.title)}.pptx`} from={`${entry.folder}/${file}`}>Save a copy</ExportButton>}
-          {file && <Button variant="primary" onClick={open}>Open in PowerPoint</Button>}
+          {deck.files.pptx && <ExportButton name={`${fileName(deck.title)}.pptx`} from={`${entry.folder}/${deck.files.pptx}`}>Save a copy</ExportButton>}
+          {deck.files.pptx && <LoadingButton variant="primary" loading={file.busy} onClick={file.open}>Open in PowerPoint</LoadingButton>}
         </>
       }
     >
       {runs.map((run) => <Progress key={run.id} run={run} />)}
-      {error && <Notice tone="failed">{error}</Notice>}
+      <LastWord deck={entry.id} />
+      {file.notice}
       {deck.stage === 'storyline' && deck.kind !== 'storyline' && runs.length === 0 && (
         <Notice tone="neutral">
           <span className="flex flex-wrap items-center gap-3">These slides have no data yet. <Button size="sm" onClick={() => pages.go('storyline')}>Read the storyline</Button></span>
         </Notice>
       )}
+      {deck.stage === 'part' && !entry.sample && runs.length === 0 && (
+        <Notice tone="neutral">
+          <span className="flex flex-wrap items-center gap-3">This deck was stopped before it was finished. What is here stays. <Button size="sm" onClick={() => void startRun({ workflow: finishing(deck), inputs: { deck: entry.id } }).catch((e: unknown) => setError(say(e)))}>Finish the deck</Button></span>
+        </Notice>
+      )}
+      {error && <Notice tone="failed">{error}</Notice>}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
         <div className="min-w-0 lg:col-span-3">
           <div className="overflow-hidden rounded-md border border-border bg-bg" style={{ aspectRatio: '16 / 9' }}>
@@ -129,7 +140,7 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
         </aside>
       </div>
       <Sheet open={shown !== null} onOpenChange={(now) => !now && setShown(null)} title="Where this number comes from">
-        {shown && <Behind figure={shown} />}
+        {shown && <Behind figure={shown} all={deck.numbers} />}
       </Sheet>
       {presenting && <Present deck={deck} entry={entry} page={slide.page} onPage={(page) => { const next = deck.slides[page - 1]; if (next) onSlide(next.id); }} onClose={() => setPresenting(false)} />}
     </Page>
@@ -138,9 +149,12 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
 
 export const fileName = (title: string) => title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Deck';
 
+const label = (figure: Figure) => `${figure.label}${named(figure) ? `, ${named(figure)}` : ''}`;
+
 function Numbers({ deck, slide, onShow }: { deck: Deck; slide: Slide; onShow: (figure: Figure) => void }) {
   const mine = slide.numbers.flatMap((id) => deck.numbers.filter((figure) => figure.id === id));
   const gaps = deck.gaps.filter((gap) => gap.slide === slide.id);
+  const long = mine.some((figure) => figure.text.length > 8);
   if (mine.length === 0 && gaps.length === 0) return <p className="text-body text-fg-secondary">{slide.role === 'content' ? 'This slide shows no numbers.' : 'The numbers here come from the slides behind it.'}</p>;
   return (
     <div className="flex flex-col gap-3">
@@ -153,10 +167,10 @@ function Numbers({ deck, slide, onShow }: { deck: Deck; slide: Slide; onShow: (f
         <ul className="divide-y divide-border overflow-y-auto rounded-md border border-border" style={{ maxHeight: 460 }}>
           {mine.map((figure) => (
             <li key={figure.id}>
-              <button type="button" onClick={() => onShow(figure)} className="flex w-full items-baseline gap-3 px-3 py-2 text-left hover:bg-bg-subtle transition-colors duration-120">
+              <button type="button" onClick={() => onShow(figure)} className={`flex w-full px-3 py-2 text-left hover:bg-bg-subtle transition-colors duration-120 ${long ? 'flex-col' : 'items-baseline gap-3'}`}>
                 <span className="shrink-0 text-body font-medium tabular-nums" style={{ minWidth: 72 }}>{figure.text}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 text-body" title={figure.label}>{figure.label}</span>
+                <span className={long ? 'w-full min-w-0' : 'min-w-0 flex-1'}>
+                  <span className="line-clamp-2 text-body" title={label(figure)}>{label(figure)}</span>
                   <span className="mt-0.5 flex items-center gap-1.5 text-caption text-fg-secondary"><StatusDot tone={trust(figure).tone} /> <span className="truncate">{figure.kind === 'web' ? (figure.site ?? figure.source) : KIND[figure.kind]}</span></span>
                 </span>
               </button>
@@ -203,6 +217,7 @@ export function useFill(deck: string) {
     setBusy(true);
     setError(null);
     try {
+      await act('deck-keep', { deck }).catch(() => undefined);
       await startRun({ workflow: 'fill-gaps', inputs: { deck, ...(answers ? { answers } : {}) } });
       setBusy(false);
       return true;

@@ -19,7 +19,7 @@ export function facts(deck: Deck): string {
   const slides = plural(deck.counts.slides, 'slide', 'slides');
   if (!deck.counts.slides) return 'The brief is saved';
   if (deck.stage === 'storyline' || deck.kind === 'storyline') return `${slides}, storyline only`;
-  return `${slides}, ${plural(numbers, 'number', 'numbers')}${estimates > 0 ? `, ${estimates} of them estimates` : numbers > 0 && gaps === 0 ? ', all traced' : ''}`;
+  return `${slides}, ${plural(numbers, 'number', 'numbers')}${estimates > 0 ? estimates === 1 ? ', 1 an estimate' : `, ${estimates} of them estimates` : numbers > 0 && gaps === 0 ? ', all traced' : ''}`;
 }
 
 export function DeckCard({ entry, onOpen }: { entry: Entry; onOpen: (deck: Deck) => void }) {
@@ -80,11 +80,11 @@ function Remove({ entry, title, onClose }: { entry: Entry; title: string; onClos
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent style={{ maxWidth: 440 }}>
+      <DialogContent className="flex flex-col gap-3 p-6" style={{ maxWidth: 460 }}>
         <DialogTitle>Remove this deck?</DialogTitle>
         <DialogDescription>{`“${title}” moves to the trash folder of this suite, with its PowerPoint and Excel files. Nothing is deleted.`}</DialogDescription>
         {error && <Notice tone="failed">{error}</Notice>}
-        <div className="flex justify-end gap-2 pt-4">
+        <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>Keep it</Button>
           <LoadingButton loading={busy} onClick={go}>Remove deck</LoadingButton>
         </div>

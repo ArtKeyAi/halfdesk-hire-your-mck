@@ -72,10 +72,20 @@ def make(spec: dict, *, R, grade, pictures: list[str], problems: list[dict], bri
         for page in on:
             trace(ref, page, frozenset({ref}))
 
+    # A number shown in millions is its source's number, divided: it keeps that source, and stands in for the long one.
+    short = {d['id']: m.group(1) for d in points.values() if (m := re.fullmatch(r'(\S+) / 1(?:000){1,3}', str(d.get('calc', '')))) and m.group(1) in points}
+    stands_in = {long: i for i, long in short.items()}
+
     numbers = []
     for d in spec.get('data_points', []):
+        if d['id'] in stands_in and d['id'] not in pages:
+            continue
+        own = d
+        if d['id'] in short:
+            long = points[short[d['id']]]
+            d = {**long, **{k: d[k] for k in ('id', 'value', 'unit', 'formula') if k in d}}
         src = sources.get(d.get('source_id'), {})
-        letter, why = grade.grade(model, d['id'], key)
+        letter, why = grade.grade(model, short.get(d['id'], d['id']), key)
         kind = 'estimate' if d.get('estimate') else {'web': 'web', 'user_provided': 'yours', 'derived': 'calculated'}.get(src.get('kind'), 'yours')
         numbers.append(S.drop_empty({
             'id': d['id'], 'label': d.get('label', ''), 'text': with_unit(R.dp_fmt(model, {'data_ref': d['id']}), str(d.get('unit', ''))),
@@ -83,6 +93,7 @@ def make(spec: dict, *, R, grade, pictures: list[str], problems: list[dict], bri
             'source': src.get('name'), 'publisher': src.get('publisher'), 'url': src.get('url') if str(src.get('url', '')).startswith(('http://', 'https://')) else None,
             'site': urlsplit(src['url']).netloc.removeprefix('www.') if src.get('url') else None, 'published': src.get('published'),
             'excerpt': d.get('excerpt'), 'locator': d.get('locator'), 'formula': d.get('formula'), 'assumptions': d.get('assumptions'),
+            'inputs': [stands_in.get(i, i) if i not in pages else i for i in own.get('derived_from') or []] or None if own is d else None,
             'checked': (d.get('verified') or {}).get('result'),
         }))
 
@@ -106,6 +117,8 @@ def make(spec: dict, *, R, grade, pictures: list[str], problems: list[dict], bri
     ghosts = [s for s in content if s['status'] == 'ghost']
     wants_story = brief.get('kind') == 'storyline'
     stage = 'empty' if not content else 'ready' if not ghosts or wants_story else 'storyline' if len(ghosts) == len(content) else 'part'
+    if stage == 'ready' and brief.get('kind') in ('compile', 'slide') and not state.get('finished'):
+        stage = 'part'  # these have no empty slides to go by: until the last build says so, more is coming
     story = spec.get('storyline', {})
     on_slides = [x for x in numbers if x['pages']]
     return {

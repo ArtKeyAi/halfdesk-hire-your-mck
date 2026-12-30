@@ -1,6 +1,6 @@
 import { LoadingButton, Notice, startRun, Textarea } from '@halfdesk/dashboard';
 import { useState } from 'react';
-import { say, useDeckRuns } from '../lib/decks';
+import { act, say, useDeckRuns } from '../lib/decks';
 
 /** A change in the person's own words: a line on what it covers, a few ideas, and one button. */
 export function Ask({ deck, slide, workflow, label, placeholder, ideas, button, hint }: { deck: string; slide?: string; workflow: 'change-slide' | 'change-deck'; label: string; placeholder: string; ideas: string[]; button: string; hint: string }) {
@@ -14,6 +14,7 @@ export function Ask({ deck, slide, workflow, label, placeholder, ideas, button, 
     setBusy(true);
     setError(null);
     try {
+      await act('deck-keep', { deck }).catch(() => undefined);
       await startRun({ workflow, inputs: { deck, request: asked, ...(slide ? { slide } : {}) } });
       setRequest('');
     } catch (e) {

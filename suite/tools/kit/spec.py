@@ -250,6 +250,58 @@ def highlights(body) -> list[str]:
     return list(dict.fromkeys(names))
 
 
+SCALES = {1: 'k', 2: 'M', 3: 'B'}
+
+
+def charts(o, line: str = '') -> list[tuple[dict, str]]:
+    """Every chart in a slide, each with the unit line that stands above it."""
+    if isinstance(o, list):
+        return [hit for v in o for hit in charts(v, line)]
+    if not isinstance(o, dict):
+        return []
+    line = o.get('unit_line') or line
+    return ([(o, line)] if o.get('series') and o.get('chart_type') else []) + [hit for v in o.values() for hit in charts(v, line)]
+
+
+def rescale(slide: dict, points: dict) -> list[dict]:
+    """Excel shortens a number whose format ends in commas ("0.0,," is millions). The skill writes its labels as text and
+    doesn't, so such a chart shows calculated numbers instead: 13,063,322 becomes 13.1M, with the formula. Answers with them."""
+    made = []
+    for chart, _ in charts(shown(slide)):
+        hit = re.fullmatch(r'([^"]*?)(,{1,3})(?:"[^"]*")?', str(chart.get('value_format') or ''))
+        if not hit:
+            continue
+        factor, word = 1000 ** len(hit.group(2)), SCALES[len(hit.group(2))]
+        for one in [p for row in chart['series'] if isinstance(row, dict) for p in row.get('points') or [] if isinstance(p, dict)]:
+            old = points.get(one.get('data_ref'))
+            if not old or not isinstance(old.get('value'), (int, float)):
+                continue
+            unit, name = str(old.get('unit') or ''), f'{old["id"]}_{word.lower()}'
+            if name not in points:
+                points[name] = drop_empty({
+                    'id': name, 'label': old.get('label', ''), 'period': old.get('period'), 'value': float(f'{old["value"] / factor:.10g}'),
+                    'value_high': float(f'{old["value_high"] / factor:.10g}') if isinstance(old.get('value_high'), (int, float)) else None,
+                    'unit': f'{unit[0]}{word}' if unit in ('$', '€', '£') else f'{word} {unit}'.strip(), 'calc': f'{old["id"]} / {factor}', 'derived_from': [old['id']], 'formula': f'{old["value"]:,} ÷ {factor:,}'})
+                made.append(points[name])
+            one['data_ref'] = name
+        chart['value_format'] = hit.group(1)
+    return made
+
+
+def off_scale(spec: dict) -> list[dict]:
+    """Charts whose unit line says millions while the labels show whole numbers."""
+    points = {d['id']: d for d in spec.get('data_points', [])}
+    found = []
+    for s in spec.get('slides', []):
+        for chart, line in charts(shown(s)):
+            said = re.search(r'\b(thousand|million|billion)s?\b', line or '', re.I)
+            big = [d['value'] for d in map(points.get, refs(chart['series'])) if d and isinstance(d.get('value'), (int, float)) and abs(d['value']) >= 1e5]
+            if said and big:
+                word = said.group(1).lower()
+                found.append({'level': 'fix', 'rule': 'scale', 'slide': s['id'], 'text': f'the unit line says {word}s, but the chart shows {big[0]:,}. End the chart\'s value_format in "{ {"thousand": ",", "million": ",,", "billion": ",,,"}[word] }" (such as "0.0,,") and the numbers are divided for you, with their sources kept'})
+    return found
+
+
 def fill(spec: dict, brief: dict, settings: dict) -> dict:
     """Everything that follows from the rest: modes, cover, summary and end pages, order, statuses, ids that point back."""
     spec['spec_version'] = '0.1'
@@ -321,6 +373,7 @@ def fill(spec: dict, brief: dict, settings: dict) -> dict:
                 need = s['data_requirements'][i] = {'description': need}
             need.setdefault('id', f'r{s["id"]}-{i + 1}'[:16])
             need.setdefault('status', 'needed')
+        spec.setdefault('data_points', []).extend(rescale(s, points))
         missing, has = gaps(shown(s)), bool(refs({k: s.get(k) for k in ('body', 'layout')}))
         if s.get('body') and not missing:
             s['status'] = 'filled'
@@ -398,10 +451,10 @@ def fill(spec: dict, brief: dict, settings: dict) -> dict:
         if d.get('calc') and not d.get('derived_from'):
             d['derived_from'] = [i for i in sorted(points, key=len, reverse=True) if i != d['id'] and re.search(rf'(?<![\w.]){re.escape(i)}(?![\w-])', d['calc'])]
         if d.get('calc') and not d.get('formula'):
-            text = d['calc']
-            for i in sorted(d['derived_from'], key=len, reverse=True):
-                text = re.sub(rf'(?<![\w.]){re.escape(i)}(?![\w-])', lambda _, i=i: points[i]['label'], text)
-            d['formula'] = text.replace('*', '×').replace(' / ', ' ÷ ')
+            names = [points[i]['label'] for i in d['derived_from']]
+            called = {i: points[i]['label'] + (f', {points[i]["period"]}' if names.count(points[i]['label']) > 1 and points[i].get('period') else '') for i in d['derived_from']}
+            text = re.sub('|'.join(rf'(?<![\w.]){re.escape(i)}(?![\w-])' for i in sorted(called, key=len, reverse=True)) or r'(?!)', lambda hit: called[hit.group()], d['calc'])
+            d['formula'] = text.replace('*', '×').replace(' / ', ' ÷ ').replace(' - ', ' − ')
     for s in sources:
         s.setdefault('kind', 'web' if s.get('url') else 'user_provided')
         if s['kind'] == 'web':

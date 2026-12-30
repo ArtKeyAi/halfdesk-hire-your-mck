@@ -26,6 +26,13 @@ function where(run: RunInfo, deck: Deck | undefined, straight: boolean): { steps
   return { steps: BUILD, at: build };
 }
 
+/** How long this kind of work usually takes, so nobody wonders whether it hangs. */
+function usual(run: RunInfo, deck: Deck | undefined, straight: boolean): string | null {
+  if (run.workflow === 'new-deck' && !straight) return deck?.kind === 'deep' ? null : 'usually 1 to 2 minutes';
+  if (run.workflow !== 'build-deck' && run.workflow !== 'new-deck') return null;
+  return deck?.kind === 'deep' ? 'a deep deck takes a while' : deck?.kind === 'compile' ? 'usually 3 to 6 minutes' : deck?.kind === 'slide' ? null : 'usually 5 to 12 minutes';
+}
+
 /** A run on a deck: what it is doing, how long it has been at it, and the slides as they appear. */
 export function Progress({ run, onOpen }: { run: RunInfo; onOpen?: (id: string) => void }) {
   const id = String(run.inputs?.deck ?? '');
@@ -40,9 +47,12 @@ export function Progress({ run, onOpen }: { run: RunInfo; onOpen?: (id: string) 
   const title = run.workflow === 'new-deck' && brief?.straight === true ? (deck?.kind === 'slide' ? 'Making the slide' : 'Making the deck') : (TITLES[run.workflow ?? ''] ?? 'Working');
   const small = run.workflow === 'change-slide' || run.workflow === 'change-deck' || run.workflow === 'fill-gaps';
   const fresh = doing?.text && doing.at && Number(new Date(doing.at)) > run.startedAt ? doing.text : null;
-  const reading = fresh?.startsWith('Reading') ? fresh : null;
+  const read = fresh?.startsWith('Reading') ? fresh : null;
+  // Reading takes seconds. After that it is thinking and writing, until the first slides come in.
+  const reading = read && now - Number(new Date(doing!.at!)) < 25_000 ? read : read && !small && steps[step]!.id === 'data' ? 'Working out the answer and writing the first slides' : null;
   const slides = (deck?.slides ?? []).filter((slide) => slide.picture);
   const face = deck ? faceOf(deck) : undefined;
+  const long = usual(run, deck, brief?.straight === true);
   const asked = String(run.inputs?.request ?? '');
   return (
     <section aria-label={title} className="flex flex-col gap-4 rounded-md border border-border p-4">
@@ -50,7 +60,7 @@ export function Progress({ run, onOpen }: { run: RunInfo; onOpen?: (id: string) 
         <div className="min-w-0">
           <p className="flex flex-wrap items-baseline gap-2">
             <span className="text-title-sm">{title}</span>
-            <span className="text-caption tabular-nums text-fg-secondary">{formatDuration(now - run.startedAt)}</span>
+            <span className="text-caption tabular-nums text-fg-secondary">{`${formatDuration(now - run.startedAt)}${long ? `, ${long}` : ''}`}</span>
           </p>
           <p className="mt-1 truncate text-body text-fg-secondary" title={deck?.title}>{asked ? `“${asked}”` : (deck?.title ?? '')}</p>
         </div>
@@ -68,7 +78,7 @@ export function Progress({ run, onOpen }: { run: RunInfo; onOpen?: (id: string) 
             <li key={item.id} className="min-w-0 flex-1" aria-current={i === step ? 'step' : undefined}>
               <div aria-hidden className="rounded-full" style={{ height: 4, background: i > step ? 'var(--bg-emphasis)' : i === step ? 'var(--status-running)' : 'var(--fg)' }} />
               <span className={`mt-2 flex items-center gap-1 text-caption ${i > step ? 'text-fg-tertiary' : 'text-fg'}`}>
-                {i < step && <CheckIcon />}
+                {i < step && <CheckIcon size={14} />}
                 <span className="truncate">{item.title}</span>
               </span>
             </li>

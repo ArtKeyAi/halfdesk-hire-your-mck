@@ -28,9 +28,11 @@ requirements:
     - skills/hire-your-mck/scripts/renderer/xlsx_render.py
     - tools/deck.py
     - tools/kit/env.py
+    - tools/kit/apps.py
     - tools/kit/spec.py
     - tools/kit/sources.py
     - tools/kit/view.py
+    - tools/kit/tidy.py
     - tools/kit/preview.py
 
 parameters:
@@ -66,7 +68,7 @@ inputs:
 actions:
   check-tools:
     title: Check the slide tools
-    description: Says whether the slide tools are ready on this computer.
+    description: Says whether the slide tools are ready on this computer, and whether a program for PowerPoint and Excel files is there.
     run: tools/deck.py
     args: [status]
     quick: true
@@ -147,6 +149,15 @@ actions:
       theme: { type: choice, title: Look, options: [navy, crimson, forest, mono, vivid, slate, terracotta], default: navy }
     quick: true
     timeout: 120
+  deck-keep:
+    title: Note a deck as it is
+    description: The app calls this right before it asks for a change, so the whole change can be taken back. Agents don't need it.
+    run: tools/deck.py
+    args: [keep, '{{inputs.deck}}']
+    inputs:
+      deck: { type: text, title: Deck, required: true }
+    quick: true
+    timeout: 30
   deck-back:
     title: Take back the last change
     description: Swaps a deck with the version from before its last change. Doing it again swaps them back.
@@ -180,6 +191,7 @@ workflows:
       Start with the brief, decks/<deck>/brief.json. For kind full, storyline and deep, write the storyline as AGENTS.md
       says; when the brief has "straight": true, go on in the same run and finish the deck, otherwise stop there: the
       person reads the titles first. For kind slide and compile, follow their own part of AGENTS.md to the finished slides.
+      If decks/<deck>/deck.json is there already, an earlier run was stopped: keep what is good in it and do the rest.
     tier: strong
   build-deck:
     title: Build the deck
@@ -189,7 +201,8 @@ workflows:
       request: { type: longText, title: Anything to know, description: "What to look at first, or where a number is." }
     instructions: >-
       The storyline of this deck is approved. Build it, as "The slides" in AGENTS.md says. Keep the titles the person
-      approved, unless the data shows something else: then change the title and say so at the end.
+      approved, unless the data shows something else: then change the title and say so at the end. If some slides are
+      filled already, an earlier run was stopped: keep them and do the rest.
     tier: strong
   change-slide:
     title: Change a slide

@@ -1,5 +1,5 @@
 import { Button, EmptyState, LayersIcon, Notice, Page, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton, usePages } from '@halfdesk/dashboard';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useDeck, useDecks, type Deck, type Entry } from '../lib/decks';
 
 function Name({ entry }: { entry: Entry }) {
@@ -31,7 +31,11 @@ export function WithDeck({ title, chosen, children }: { title: string; chosen: s
   const { decks, loading, error } = useDecks();
   const pages = usePages();
   const entry = decks.find((deck) => deck.id === chosen) ?? decks[0] ?? null;
-  const { data, error: broken } = useDeck(entry);
+  const { data: fresh, error: broken } = useDeck(entry);
+  // The first change to the sample moves it to decks/: the page keeps what it shows until the new file is read.
+  const last = useRef<{ id: string; deck: Deck } | null>(null);
+  if (entry && fresh) last.current = { id: entry.id, deck: fresh };
+  const data = fresh ?? (last.current && last.current.id === entry?.id ? last.current.deck : undefined);
   if (error) return <Page title={title}><Notice tone="failed">{error}</Notice></Page>;
   if (loading) return <Page title={title}><Skeleton className="h-64 w-full" /></Page>;
   if (!entry)

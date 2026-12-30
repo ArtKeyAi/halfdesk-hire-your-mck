@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Ask } from '../components/Ask';
 import { Back } from '../components/Back';
 import { DeckPicker, WithDeck } from '../components/DeckPicker';
+import { LastWord } from '../components/LastWord';
 import { Progress } from '../components/Progress';
-import { act, pictureOf, say, useDeckRuns, type Deck, type Entry, type Slide } from '../lib/decks';
+import { act, finishing, pictureOf, say, useDeckRuns, type Deck, type Entry, type Slide } from '../lib/decks';
 
 export function Storyline({ chosen, onChoose, onSlide }: { chosen: string | null; onChoose: (id: string) => void; onSlide: (id: string) => void }) {
   return (
@@ -54,7 +55,7 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
     setBusy(what);
     if ((await save()) && what === 'build') {
       try {
-        await startRun({ workflow: 'build-deck', inputs: { deck: entry.id } });
+        await startRun({ workflow: finishing(deck), inputs: { deck: entry.id } });
         pages.go('decks');
       } catch (e) {
         setError(say(e));
@@ -78,7 +79,10 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
         {runs.map((run) => <Progress key={run.id} run={run} />)}
         {!locked && (
           <Notice tone="neutral">
-            Nothing is written yet. <Button size="sm" onClick={() => void startRun({ workflow: 'new-deck', inputs: { deck: entry.id } }).catch((e: unknown) => setError(say(e)))}>Write the storyline</Button>
+            <span className="flex flex-wrap items-center gap-3">
+              Your brief is saved, and nothing is written yet.
+              <Button size="sm" onClick={() => void startRun({ workflow: 'new-deck', inputs: { deck: entry.id } }).catch((e: unknown) => setError(say(e)))}>{deck.kind === 'compile' ? 'Make the deck' : deck.kind === 'slide' ? 'Make the slide' : 'Write the storyline'}</Button>
+            </span>
           </Notice>
         )}
         {error && <Notice tone="failed">{error}</Notice>}
@@ -91,11 +95,12 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
       actions={
         <>
           <Back deck={deck} entry={entry} />
-          {canBuild && <LoadingButton variant="primary" loading={busy === 'build'} disabled={busy !== null} onClick={() => void press('build')}>Build the deck</LoadingButton>}
+          {canBuild && <LoadingButton variant="primary" loading={busy === 'build'} disabled={busy !== null} onClick={() => void press('build')}>{deck.stage === 'part' ? 'Finish the deck' : 'Build the deck'}</LoadingButton>}
         </>
       }
     >
       {runs.map((run) => <Progress key={run.id} run={run} />)}
+      <LastWord deck={entry.id} />
       {error && <Notice tone="failed">{error}</Notice>}
       {notes.length > 0 && <Notice tone="neutral">{notes.join(' ')}</Notice>}
       <Grid columns="main-aside" gap={8}>
@@ -169,7 +174,8 @@ function Editor({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: 
         </aside>
       </Grid>
       {changed > 0 && (
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border-strong bg-bg px-4 py-3" style={{ bottom: 16 }}>
+        // Above the panel of runs, which sits in the same corner while something runs and for a minute after.
+        <div className="sticky z-10 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border-strong bg-bg px-4 py-3" style={{ bottom: 'calc(16px + var(--run-panel-space, 0px))' }}>
           <span className="text-body">{changed === 1 ? '1 edit' : `${formatCount(changed)} edits`}</span>
           <span className="flex gap-2">
             <Button variant="ghost" disabled={busy !== null} onClick={() => setEdits(CLEAN)}>Discard</Button>
@@ -226,7 +232,7 @@ function Row({ slide, value, gone, on, locked, first, last, onLook, onChange, on
       <span className="shrink-0 pt-1.5 text-right text-body tabular-nums text-fg-tertiary" style={{ width: 20 }}>{slide.page}</span>
       <div className="min-w-0 flex-1" style={{ textDecoration: gone ? 'line-through' : undefined, opacity: gone ? 0.5 : 1 }}>
         <Line id={`title-${slide.id}`} label={`Title of slide ${slide.page}`} value={value} locked={locked || gone} onChange={onChange} />
-        <p className="flex flex-wrap items-center gap-x-3 px-2 pb-1.5 text-caption text-fg-tertiary">
+        <p className="flex flex-wrap items-center gap-x-3 px-2 pt-0.5 pb-1.5 text-caption text-fg-tertiary">
           <span>{slide.name}</span>
           {slide.gaps > 0 && slide.status !== 'ghost' && <span className="inline-flex items-center gap-1.5"><StatusDot tone="waiting" /> {slide.gaps === 1 ? '1 number open' : `${slide.gaps} numbers open`}</span>}
           {long && <span className="inline-flex items-center gap-1.5"><StatusDot tone="waiting" /> {`${words(value)} words. 21 fit on two lines.`}</span>}

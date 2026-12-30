@@ -39,6 +39,8 @@ export function NewDeck({ kind, onKind, onStarted }: { kind: Kind; onKind: (kind
   const material = files.length > 0 || Boolean(pasted?.trim());
   const missing = !name.trim() ? 'Give the deck a name.' : kind === 'compile' && !material ? 'Add the analysis: a file, or paste it.' : kind !== 'compile' && !brief.trim() ? 'Say what it is about.' : null;
 
+  const says = <p className="text-caption text-pretty text-fg-secondary">{LOOKS.find((item) => item.id === chosen)?.says}. You can switch a finished deck in a few seconds.</p>;
+
   const add = async (bring: () => Promise<Added[]>) => {
     setError(null);
     try {
@@ -98,7 +100,7 @@ export function NewDeck({ kind, onKind, onStarted }: { kind: Kind; onKind: (kind
             <Field id="deck-name" label="Name">
               <Input id="deck-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Second warehouse, 2027" maxLength={80} />
             </Field>
-            <Field id="deck-brief" label={way.ask} hint="The question, what you already know, and any limit that counts: a budget, a date, a rule.">
+            <Field id="deck-brief" label={way.ask} hint={kind === 'compile' ? 'A line on who will see it, and when. You can leave this empty.' : 'The question, what you already know, and any limit that counts: a budget, a date, a rule.'}>
               <Textarea id="deck-brief" rows={5} value={brief} onChange={(event) => setBrief(event.target.value)} placeholder={way.example} />
             </Field>
           </div>
@@ -176,6 +178,12 @@ export function NewDeck({ kind, onKind, onStarted }: { kind: Kind; onKind: (kind
             </div>
           )}
 
+          <div className="flex flex-col gap-3 lg:hidden">
+            <p className="text-title-sm">Look</p>
+            <Looks value={chosen} onPick={setLook} columns="fit" />
+            {says}
+          </div>
+
           {error && <Notice tone="failed">{error}</Notice>}
           <div className="flex flex-wrap items-center gap-3">
             <LoadingButton type="submit" variant="primary" loading={busy} disabled={missing !== null}>
@@ -185,10 +193,10 @@ export function NewDeck({ kind, onKind, onStarted }: { kind: Kind; onKind: (kind
           </div>
         </form>
 
-        <aside className="min-w-0">
+        <aside className="hidden min-w-0 lg:block">
           <p className="mb-3 text-title-sm">Look</p>
           <Looks value={chosen} onPick={setLook} columns={2} />
-          <p className="mt-3 text-caption text-pretty text-fg-secondary">{LOOKS.find((item) => item.id === chosen)?.says}. You can switch a finished deck in a few seconds.</p>
+          <div className="mt-3">{says}</div>
         </aside>
       </div>
     </Page>

@@ -15,20 +15,24 @@ export function trust(figure: Figure): { tone: 'running' | 'waiting' | 'idle'; w
   return { tone: 'idle', word: 'Not checked again', text: 'Read once, when the deck was made.' };
 }
 
+/** The period to write after a number's name: none when the name already says it. */
+export const named = (figure: Figure): string => (figure.period && !figure.label.toLowerCase().includes(figure.period.toLowerCase()) ? figure.period : '');
+
 export const Outside = ({ url, children }: { url: string; children: ReactNode }) => (
   <a href={url} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 underline" title={url}>
-    <span className="truncate">{children}</span> <span className="shrink-0"><OpenIcon /></span>
+    <span className="truncate">{children}</span> <span className="shrink-0"><OpenIcon size={14} /></span>
   </a>
 );
 
-/** Everything behind one number. */
-export function Behind({ figure }: { figure: Figure }) {
+/** Everything behind one number, and behind the numbers it is worked out from. */
+export function Behind({ figure, all }: { figure: Figure; all: Figure[] }) {
   const state = trust(figure);
+  const inputs = (figure.inputs ?? []).flatMap((id) => all.filter((other) => other.id === id));
   return (
     <div className="flex flex-col gap-5 text-body">
       <div>
         <p className="text-display tabular-nums">{figure.text}</p>
-        <p className="mt-1 text-pretty text-fg-secondary">{figure.label}{figure.period ? `, ${figure.period}` : ''}</p>
+        <p className="mt-1 text-pretty text-fg-secondary">{figure.label}{named(figure) ? `, ${named(figure)}` : ''}</p>
       </div>
       <p className="flex items-start gap-2"><span className="inline-flex shrink-0 items-center" style={{ height: 20 }}><StatusDot tone={state.tone} /></span><span className="text-pretty"><span className="font-medium">{state.word}.</span> <span className="text-fg-secondary">{state.text}</span></span></p>
       {figure.excerpt && (
@@ -42,6 +46,18 @@ export function Behind({ figure }: { figure: Figure }) {
       {figure.assumptions && figure.assumptions.length > 0 && (
         <Part title="Assumes">
           <ul className="flex flex-col gap-1">{figure.assumptions.map((line) => <li key={line}>{line}</li>)}</ul>
+        </Part>
+      )}
+      {inputs.length > 0 && (
+        <Part title="Worked out from">
+          <ul className="mt-1 flex flex-col gap-3">
+            {inputs.map((input) => (
+              <li key={input.id} className="min-w-0">
+                <span className="font-medium text-fg">{input.text}</span> {input.label}{named(input) ? `, ${named(input)}` : ''}
+                <span className="block min-w-0 text-caption">{input.url ? <Outside url={input.url}>{input.site ?? input.url}</Outside> : KIND[input.kind]}</span>
+              </li>
+            ))}
+          </ul>
         </Part>
       )}
       {figure.source && figure.kind !== 'calculated' && (

@@ -39,6 +39,8 @@ export type Figure = {
   locator?: string;
   formula?: string;
   assumptions?: string[];
+  /** The numbers this one is worked out from. */
+  inputs?: string[];
   checked?: 'match' | 'not_found' | 'unreachable';
 };
 export type Gap = { page: number; slide: string; what: string; where?: string[]; chart?: string };
@@ -158,6 +160,9 @@ export const pictureOf = (entry: Entry, slide: Slide | undefined): string | null
 /** The slide that says most about a deck at a glance: its first finished chart, else its first slide. */
 export const faceOf = (deck: Deck): Slide | undefined =>
   deck.slides.find((slide) => slide.role === 'content' && slide.status === 'filled') ?? deck.slides.find((slide) => slide.role === 'content') ?? deck.slides[0];
+
+/** The run that takes a deck from where it stands to finished. A memo or a single slide has no storyline to build on: it is made in one go. */
+export const finishing = (deck: Deck): string => (deck.kind === 'compile' || deck.kind === 'slide' ? 'new-deck' : 'build-deck');
 
 export const WORK = new Set(['new-deck', 'build-deck', 'change-slide', 'change-deck', 'fill-gaps']);
 export const isGoing = (run: RunInfo) => run.status === 'running' || run.status === 'waiting';

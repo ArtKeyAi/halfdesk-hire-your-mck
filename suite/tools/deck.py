@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Everything the app and its agents do to a deck. Each command is an action in suite.yaml and answers with JSON.
 
-    status                          whether the slide tools are ready on this computer
+    status                          whether the slide tools are ready on this computer, and an office program is there
     prepare                         gets them ready (the first time only)
     start   <brief json>            makes a deck's folder from the New deck form
     build   <deck> <changes> <final> takes changes in, checks, draws, and says what to fix
@@ -10,6 +10,7 @@
     types   <names>                 finished examples of slide types
     edit    <deck> <edits json>     titles, story and order, as typed in the app
     theme   <deck> <theme>          another look
+    keep    <deck>                  notes the deck as it is now, before a change is asked for
     undo    <deck>                  the deck from before its last change, and back again
     remove  <deck>                  moves a deck to trash/
 
@@ -27,6 +28,7 @@ import re
 import shutil
 import sys
 import time
+import traceback
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -35,7 +37,7 @@ SKILL = ROOT / 'skills' / 'hire-your-mck'
 DECKS, SAMPLES, TRASH = ROOT / 'decks', ROOT / 'samples', ROOT / 'trash'
 sys.path.insert(0, str(ROOT / 'tools'))
 
-from kit import env  # noqa: E402
+from kit import apps, env  # noqa: E402
 
 LONGEST = 180  # characters in a title, as the skill's schema allows
 NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,59}$')
@@ -122,7 +124,10 @@ def folder_of(deck: str) -> Path:
         raise Refused(f'"{deck}" is not a deck. The decks are: {", ".join(names()) or "none yet"}.')
     folder = DECKS / deck
     if not folder.exists() and (SAMPLES / deck).exists():
-        shutil.copytree(SAMPLES / deck, folder)
+        part = DECKS / f'.{deck}.part'  # the app sees it once it is whole
+        shutil.rmtree(part, ignore_errors=True)
+        shutil.copytree(SAMPLES / deck, part)
+        os.replace(part, folder)
     if not folder.exists():
         raise Refused(f'There is no deck "{deck}". The decks are: {", ".join(names()) or "none yet"}.')
     return folder
@@ -234,7 +239,7 @@ def plain_shapes(spec: dict, broken: list[dict]) -> list[str]:
 def draw(folder: Path, spec: dict, brief: dict, state: dict, found: list[dict]) -> dict:
     """Renders the .pptx and the source workbook, draws the pictures, and writes view.json."""
     pptx, xlsx, grade, measure, tokens, _ = skill_modules()
-    from kit import preview, view
+    from kit import preview, tidy, view
     name = folder.name
     old = state.get('files') or {}
     fresh = folder / '.fresh'
@@ -244,6 +249,7 @@ def draw(folder: Path, spec: dict, brief: dict, state: dict, found: list[dict]) 
     for line in made['warnings']:
         hit = re.match(r'p\d+ \(slide ([^)]+)\): (.*)', line, re.S)
         found.append({'level': 'fix', 'rule': 'layout', 'slide': hit.group(1) if hit else None, 'text': hit.group(2) if hit else line})
+    found += tidy.tidy(fresh / 'deck.pptx', [s['id'] for s in spec['slides']], measure)
     pictures = preview.draw(fresh / 'deck.pptx', folder / 'preview', measure)
     files = {}
     for key, source, last in (('pptx', 'deck.pptx', f'{name}.pptx'), ('xlsx', 'sources.xlsx', f'{name}-sources.xlsx')):
@@ -275,6 +281,38 @@ def remember(folder: Path, label: str, spec: dict | None) -> None:
         save(folder / 'before.json', {'label': label, 'at': now(), 'spec': spec})
 
 
+def undrawable(spec: dict, folder: Path) -> dict[str, str]:
+    """The slides that stop the drawing, each with why: draws again without the one that stopped it, until it works."""
+    pptx = skill_modules()[0]
+    spec, bad = json.loads(json.dumps(spec)), {}
+    for _ in spec['slides']:
+        try:
+            pptx.render(spec, str(folder / '.fresh' / 'trial.pptx'))
+            break
+        except Exception as e:
+            frames = [frame for frame, _ in traceback.walk_tb(e.__traceback__)]
+            slide = next((f.f_locals.get('sl') for f in frames if f.f_code.co_name == 'render'), None)
+            if not isinstance(slide, dict) or slide.get('id') in bad:
+                return {}
+            last = next((x for x in reversed(traceback.extract_tb(e.__traceback__)) if 'renderer' in x.filename), None)
+            bad[slide['id']] = f'{type(e).__name__}: {e}' + (f', in {last.name}() at `{last.line[:110]}`' if last else '')
+            slide.pop('body', None)
+            slide['status'] = 'ghost'
+    return bad
+
+
+def asked(folder: Path) -> dict | None:
+    """The deck as it was when the app asked for the change now going on, while that change is still being made: an agent
+    can build two or three times for one request, and taking it back means all of them."""
+    kept = load(folder / 'keep.json')
+    if not kept:
+        return None
+    lines = (folder / 'log.jsonl').read_text(encoding='utf-8').splitlines() if (folder / 'log.jsonl').exists() else []
+    last = max([kept['at'], *(json.loads(line)['at'] for line in lines[-1:])])
+    quiet = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(last)
+    return kept['spec'] if quiet.total_seconds() < 180 else None
+
+
 def rebuild(folder: Path, spec: dict, state: dict, *, recheck: bool = False) -> tuple[dict, list[dict], dict | None]:
     """Fills in, checks and draws a spec, and saves it as the deck."""
     from kit import sources, spec as S
@@ -287,6 +325,7 @@ def rebuild(folder: Path, spec: dict, state: dict, *, recheck: bool = False) -> 
     trial = folder / 'deck.json.part'
     trial.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
     found, stopped = run_checks(trial)
+    found += S.off_scale(spec)
     broken = [p for p in found if p['rule'] == 'schema']
     if broken:
         trial.unlink(missing_ok=True)
@@ -300,7 +339,11 @@ def rebuild(folder: Path, spec: dict, state: dict, *, recheck: bool = False) -> 
         raise
     except Exception as e:
         trial.unlink(missing_ok=True)
-        raise Refused(f'The deck was not changed: drawing it stopped ({type(e).__name__}: {e}).') from e
+        bad = undrawable(spec, folder)
+        if not bad:
+            raise Refused(f'The deck was not changed: drawing it stopped ({type(e).__name__}: {e}).') from e
+        raise WrongShape([f'slide {i} can\'t be drawn ({why}). Something in its body is empty or missing: slide-types shows a finished one.' for i, why in bad.items()],
+                         [f'slides/{k}' for k, s in enumerate(spec['slides']) if s['id'] in bad], spec) from e
     os.replace(trial, folder / 'deck.json')
     return seen, found, checked
 
@@ -309,7 +352,7 @@ def rebuild(folder: Path, spec: dict, state: dict, *, recheck: bool = False) -> 
 
 def cmd_status() -> int:
     ready = env.ready()
-    return answer({'ok': True, 'ready': ready, 'python': '.'.join(str(n) for n in sys.version_info[:3]), 'old': sys.version_info < (3, 10)},
+    return answer({'ok': True, 'ready': ready, 'python': '.'.join(str(n) for n in sys.version_info[:3]), 'old': sys.version_info < (3, 10), 'opens': apps.opens()},
                   'The slide tools are ready' if ready else 'The slide tools are not on this computer yet')
 
 
@@ -387,8 +430,15 @@ def cmd_build(deck: str, raw: str = '', final: str = 'false') -> int:
                 seen, found, checked = rebuild(folder, S.merge(before or {}, rest), state)
             except Refused:
                 raise e from None
-        if first:
-            remember(folder, 'Last change', before)
+        if before and seen['stage'] != 'storyline' and all(s['status'] == 'ghost' for s in before['slides'] if s['role'] == 'content'):
+            # A storyline that becomes a deck is no change to take back: that would empty every slide.
+            (folder / 'before.json').unlink(missing_ok=True)
+            state.pop('undo', None)
+            seen.pop('undo', None)
+            save(folder / 'state.json', state)
+            save(folder / 'view.json', seen)
+        elif first:
+            remember(folder, 'Last change', asked(folder) or before)
     c = seen['counts']
     ghosts = seen['stage'] == 'storyline' or seen['kind'] == 'storyline'
     if seen['stage'] == 'storyline':  # the answer is tested once there is data to test it with
@@ -497,6 +547,7 @@ def cmd_edit(deck: str, raw: str) -> int:
             spec['slides'].sort(key=lambda s: place.get(s['id'], 999))
         seen, found, _ = rebuild(folder, spec, state)
         remember(folder, edits.get('label') or 'Your edit', before)
+        (folder / 'keep.json').unlink(missing_ok=True)
     touched = set(edits.get('titles') or {})
     notes = [f'p. {seen["pages"].get(p["slide"])}: {p["text"]}' for p in found if p.get('slide') in touched and (p['level'] == 'fix' or p['rule'] in ('A-03', 'units'))]
     return answer({'ok': True, 'notes': notes[:6]}, 'Saved')
@@ -511,10 +562,25 @@ def cmd_theme(deck: str, theme: str) -> int:
         spec, state = load(folder / 'deck.json'), load(folder / 'state.json', {})
         if not spec:
             raise Refused('This deck has no slides yet.')
+        before = json.loads(json.dumps(spec))
+        # Trying looks one after the other counts as one change: back is the look from before.
+        trying = state.get('undo') == 'back' and (load(folder / 'before.json') or {}).get('label') == 'Look'
+        state['undo'] = 'back'
         spec['meta']['theme'] = theme
         spec['meta'].pop('font_pair', None)
         rebuild(folder, spec, state)
+        (folder / 'keep.json').unlink(missing_ok=True)
+        if not trying:
+            remember(folder, 'Look', before)
     return answer({'ok': True, 'theme': theme}, f'The deck is in {theme.capitalize()}')
+
+
+def cmd_keep(deck: str) -> int:
+    folder = DECKS / deck.strip().removeprefix('decks/')
+    spec = load(folder / 'deck.json') if NAME.match(folder.name) else None
+    if spec:
+        save(folder / 'keep.json', {'at': now(), 'spec': spec})
+    return answer({'ok': True}, 'Noted')
 
 
 def cmd_undo(deck: str) -> int:
@@ -527,6 +593,7 @@ def cmd_undo(deck: str) -> int:
         state['undo'] = 'forward' if state.get('undo') != 'forward' else 'back'
         state['finished'] = True
         rebuild(folder, kept['spec'], state)
+        (folder / 'keep.json').unlink(missing_ok=True)
         save(folder / 'before.json', {**kept, 'at': now(), 'spec': current})
     return answer({'ok': True}, 'Back to the version before' if state['undo'] == 'forward' else 'The change is back')
 
@@ -545,8 +612,8 @@ def cmd_remove(deck: str) -> int:
 
 
 COMMANDS = {'status': cmd_status, 'prepare': cmd_prepare, 'start': cmd_start, 'build': cmd_build, 'read': cmd_read, 'slide': cmd_slide, 'types': cmd_types,
-            'edit': cmd_edit, 'theme': cmd_theme, 'undo': cmd_undo, 'remove': cmd_remove}
-PLAIN = {'status', 'prepare', 'start', 'remove'}  # these need no packages
+            'edit': cmd_edit, 'theme': cmd_theme, 'keep': cmd_keep, 'undo': cmd_undo, 'remove': cmd_remove}
+PLAIN = {'status', 'prepare', 'start', 'keep', 'remove'}  # these need no packages
 
 
 def main() -> int:

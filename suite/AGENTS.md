@@ -78,7 +78,7 @@ What the check refuses most often:
 
 - **Numbers:** each number in any text, a threshold or a sample size too, needs a data point. An `excerpt` is copied word for word and holds the value. A percentage is stored as a fraction (`0.047`, unit `%`). A web source has `url`, `publisher`, `published` and `tier`; one from four or more years ago also needs `recency_ok`.
 - **Estimates** (anything projected or assumed): `"estimate": true`, `calc`, `assumptions`, and the basis on the slide, as a `basis_line` under the chart. An `equation` slide has three or more inputs with × or ÷, and there is at most one.
-- **Charts:** a `unit_line`; a `value_format`; a `highlight` only on what the title is about; a `takeaway_sidebar` with a header and two to four bullets that start with a bold lead-in and say something the chart doesn't show. A number in the sidebar is calculated from the chart, never one of its values, a plain sum or a plain difference. A row of numbers in a sidebar has a `label` and a `basis`.
+- **Charts:** a `unit_line`; a `value_format`, which ends in `,,` to show whole numbers in millions (`,` for thousands); a `highlight` only on what the title is about; a `takeaway_sidebar` with a header and two to four bullets that start with a bold lead-in and say something the chart doesn't show. A number in the sidebar is calculated from the chart, never one of its values, a plain sum or a plain difference. A row of numbers in a sidebar has a `label` and a `basis`.
 - **Tables and moves:** column headers, and what each number measures.
 - **Titles:** every number in a title is on its slide. A count word ("three moves") is the number of things shown. "percentage points" in sentences, "pp" in labels.
 - **Closing lines:** `so_what` on a third of the slides at most, `callout` likewise; most slides end without one.
@@ -132,7 +132,7 @@ Halfdesk writes this section from `suite.yaml` and rewrites it when the suite ch
 - **Other outputs**: `decks/**`, `trash/**`.
 
 ### Actions
-- `check-tools` (Check the slide tools): quick. Says whether the slide tools are ready on this computer.
+- `check-tools` (Check the slide tools): quick. Says whether the slide tools are ready on this computer, and whether a program for PowerPoint and Excel files is there.
 - `prepare` (Get the slide tools ready): tracked. Puts the suite's own Python packages in ~/.hire-your-mck. Needed once.
 - `deck-start` (Start a deck): quick. Makes a new deck's folder. brief is JSON: name, kind (full, storyline, slide, compile or deep), brief, audience, theme, files, pasted. Answers with the deck's id.
 - `deck-build` (Build the deck): quick. The one way to write a deck. Takes changes as JSON by id (meta, storyline, summary, sections, slides, data_points, sources, decision_audit, compile, problem, issue_tree, remove, order), checks them, draws the .pptx, the workbook and the pictures, and answers with what to fix. final true also opens every source again and ends the work.
@@ -141,6 +141,7 @@ Halfdesk writes this section from `suite.yaml` and rewrites it when the suite ch
 - `slide-types` (Show slide types): quick. Finished examples of up to 6 slide types, such as waterfall-bridge or bar-table, to copy the shape of.
 - `deck-edit` (Save storyline edits): quick. Saves titles, the answer, the summary and the order as typed on the Storyline page, and draws the deck again. No AI.
 - `deck-look` (Switch look): quick. Draws a deck again in another look. No AI, a few seconds.
+- `deck-keep` (Note a deck as it is): quick. The app calls this right before it asks for a change, so the whole change can be taken back. Agents don't need it.
 - `deck-back` (Take back the last change): quick. Swaps a deck with the version from before its last change. Doing it again swaps them back.
 - `deck-remove` (Remove a deck): quick. Moves a deck to the trash/ folder of this suite. Nothing is deleted.
 
