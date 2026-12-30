@@ -28,7 +28,6 @@ requirements:
     - skills/hire-your-mck/scripts/renderer/xlsx_render.py
     - tools/deck.py
     - tools/kit/env.py
-    - tools/kit/apps.py
     - tools/kit/spec.py
     - tools/kit/sources.py
     - tools/kit/view.py
@@ -68,7 +67,7 @@ inputs:
 actions:
   check-tools:
     title: Check the slide tools
-    description: Says whether the slide tools are ready on this computer, and whether a program for PowerPoint and Excel files is there.
+    description: Says whether the slide tools are ready on this computer.
     run: tools/deck.py
     args: [status]
     quick: true

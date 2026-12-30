@@ -1,8 +1,7 @@
-import { Button, ExportButton, formatCount, LoadingButton, Metric, Metrics, Notice, Page, SearchInput, Section, Segmented, Sheet, StatusDot, Table, Textarea, Toolbar, usePages } from '@halfdesk/dashboard';
+import { Button, ExportButton, formatCount, LoadingButton, Metric, Metrics, Notice, openFile, Page, SearchInput, Section, Segmented, Sheet, StatusDot, Table, Textarea, Toolbar, usePages } from '@halfdesk/dashboard';
 import { useState } from 'react';
 import { DeckPicker, WithDeck } from '../components/DeckPicker';
 import { Behind, KIND, named, trust } from '../components/Figures';
-import { useOpen } from '../components/OpenFile';
 import { Progress } from '../components/Progress';
 import { useDeckRuns, type Deck, type Entry, type Figure } from '../lib/decks';
 import { fileName, useFill } from './Slides';
@@ -30,7 +29,7 @@ function Book({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: En
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<Figure | null>(null);
-  const file = useOpen('xlsx', `${entry.folder}/${deck.files.xlsx}`);
+  const [error, setError] = useState<string | null>(null);
   const runs = useDeckRuns(entry.id);
   const pages = usePages();
   const { counts } = deck;
@@ -57,12 +56,12 @@ function Book({ deck, entry, decks, onChoose, onSlide }: { deck: Deck; entry: En
       actions={
         <>
           {book && <ExportButton name={`${fileName(deck.title)} sources.xlsx`} from={`${entry.folder}/${book}`}>Save the workbook</ExportButton>}
-          {book && <LoadingButton loading={file.busy} onClick={file.open}>Open in Excel</LoadingButton>}
+          {book && <Button onClick={() => openFile({ path: `${entry.folder}/${book}` }).catch(() => setError('No program on this computer opens Excel files. Save the workbook and open it in Excel, Numbers or Google Sheets.'))}>Open in Excel</Button>}
         </>
       }
     >
       {runs.map((run) => <Progress key={run.id} run={run} />)}
-      {file.notice}
+      {error && <Notice tone="failed">{error}</Notice>}
       <Metrics>
         <Metric label="Numbers on slides" value={formatCount(counts.numbers)} hint={counts.figures > 0 ? `Built on ${formatCount(counts.figures)} figures from ${counts.sources === 1 ? '1 source' : `${formatCount(counts.sources)} sources`}` : 'None yet'} />
         <Metric label="Found on their page" value={counts.web ? `${formatCount(counts.checked)} of ${formatCount(counts.web)}` : '–'} hint={counts.web ? 'Looked up a second time' : 'No numbers from the web'} />

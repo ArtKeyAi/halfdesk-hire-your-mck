@@ -1,4 +1,4 @@
-import { Button, ChevronLeftIcon, ChevronRightIcon, ExportButton, LoadingButton, Notice, Page, PlayIcon, Popover, PopoverContent, PopoverTrigger, Segmented, Sheet, startRun, StatusDot, usePages } from '@halfdesk/dashboard';
+import { Button, ChevronLeftIcon, ChevronRightIcon, ExportButton, LoadingButton, Notice, openFile, Page, PlayIcon, Popover, PopoverContent, PopoverTrigger, Segmented, Sheet, startRun, StatusDot, usePages } from '@halfdesk/dashboard';
 import { useEffect, useRef, useState } from 'react';
 import { Ask } from '../components/Ask';
 import { Back } from '../components/Back';
@@ -6,7 +6,6 @@ import { DeckPicker, WithDeck } from '../components/DeckPicker';
 import { Behind, KIND, named, trust } from '../components/Figures';
 import { LastWord } from '../components/LastWord';
 import { LookPicture, Looks } from '../components/Looks';
-import { useOpen } from '../components/OpenFile';
 import { Present } from '../components/Present';
 import { Progress } from '../components/Progress';
 import { act, finishing, LOOKS, pictureOf, say, useDeckRuns, type Deck, type Entry, type Figure, type Look, type Slide } from '../lib/decks';
@@ -30,7 +29,6 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
   const [side, setSide] = useState<'change' | 'numbers'>('numbers');
   const [shown, setShown] = useState<Figure | null>(null);
   const [presenting, setPresenting] = useState(false);
-  const file = useOpen('pptx', `${entry.folder}/${deck.files.pptx}`);
   const [error, setError] = useState<string | null>(null);
   const strip = useRef<HTMLDivElement>(null);
   const slides = deck.slides.filter((slide) => slide.picture);
@@ -67,6 +65,10 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
         {runs.length === 0 && <Notice tone="neutral"><span className="flex flex-wrap items-center gap-3">There are no slides yet. <Button size="sm" onClick={() => pages.go('storyline')}>Go to the storyline</Button></span></Notice>}
       </Page>
     );
+  const open = () => {
+    setError(null);
+    openFile({ path: `${entry.folder}/${deck.files.pptx}` }).catch(() => setError('No program on this computer opens PowerPoint files. Save a copy and open it in PowerPoint, Keynote or Google Slides.'));
+  };
   return (
     <Page
       title={<DeckPicker title={deck.title} entry={entry} decks={decks} onChoose={onChoose} />}
@@ -77,13 +79,12 @@ function Viewer({ deck, entry, decks, onChoose, slide: at, onSlide }: { deck: De
           <LookButton deck={deck} entry={entry} locked={runs.length > 0} />
           <Button onClick={() => setPresenting(true)}><PlayIcon /> Present</Button>
           {deck.files.pptx && <ExportButton name={`${fileName(deck.title)}.pptx`} from={`${entry.folder}/${deck.files.pptx}`}>Save a copy</ExportButton>}
-          {deck.files.pptx && <LoadingButton variant="primary" loading={file.busy} onClick={file.open}>Open in PowerPoint</LoadingButton>}
+          {deck.files.pptx && <Button variant="primary" onClick={open}>Open in PowerPoint</Button>}
         </>
       }
     >
       {runs.map((run) => <Progress key={run.id} run={run} />)}
       <LastWord deck={entry.id} />
-      {file.notice}
       {deck.stage === 'storyline' && deck.kind !== 'storyline' && runs.length === 0 && (
         <Notice tone="neutral">
           <span className="flex flex-wrap items-center gap-3">These slides have no data yet. <Button size="sm" onClick={() => pages.go('storyline')}>Read the storyline</Button></span>

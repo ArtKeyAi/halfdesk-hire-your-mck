@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Everything the app and its agents do to a deck. Each command is an action in suite.yaml and answers with JSON.
 
-    status                          whether the slide tools are ready on this computer, and an office program is there
+    status                          whether the slide tools are ready on this computer
     prepare                         gets them ready (the first time only)
     start   <brief json>            makes a deck's folder from the New deck form
     build   <deck> <changes> <final> takes changes in, checks, draws, and says what to fix
@@ -37,7 +37,7 @@ SKILL = ROOT / 'skills' / 'hire-your-mck'
 DECKS, SAMPLES, TRASH = ROOT / 'decks', ROOT / 'samples', ROOT / 'trash'
 sys.path.insert(0, str(ROOT / 'tools'))
 
-from kit import apps, env  # noqa: E402
+from kit import env  # noqa: E402
 
 LONGEST = 180  # characters in a title, as the skill's schema allows
 NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,59}$')
@@ -361,7 +361,7 @@ def rebuild(folder: Path, spec: dict, state: dict, *, recheck: bool = False) -> 
 
 def cmd_status() -> int:
     ready = env.ready()
-    return answer({'ok': True, 'ready': ready, 'python': '.'.join(str(n) for n in sys.version_info[:3]), 'old': sys.version_info < (3, 10), 'opens': apps.opens()},
+    return answer({'ok': True, 'ready': ready, 'python': '.'.join(str(n) for n in sys.version_info[:3]), 'old': sys.version_info < (3, 10)},
                   'The slide tools are ready' if ready else 'The slide tools are not on this computer yet')
 
 

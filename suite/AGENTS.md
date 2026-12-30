@@ -132,7 +132,7 @@ Halfdesk writes this section from `suite.yaml` and rewrites it when the suite ch
 - **Other outputs**: `decks/**`, `trash/**`.
 
 ### Actions
-- `check-tools` (Check the slide tools): quick. Says whether the slide tools are ready on this computer, and whether a program for PowerPoint and Excel files is there.
+- `check-tools` (Check the slide tools): quick. Says whether the slide tools are ready on this computer.
 - `prepare` (Get the slide tools ready): tracked. Puts the suite's own Python packages in ~/.hire-your-mck. Needed once.
 - `deck-start` (Start a deck): quick. Makes a new deck's folder. brief is JSON: name, kind (full, storyline, slide, compile or deep), brief, audience, theme, files, pasted. Answers with the deck's id.
 - `deck-build` (Build the deck): quick. The one way to write a deck. Takes changes as JSON by id (meta, storyline, summary, sections, slides, data_points, sources, decision_audit, compile, problem, issue_tree, remove, order), checks them, draws the .pptx, the workbook and the pictures, and answers with what to fix. final true also opens every source again and ends the work.
