@@ -1,5 +1,6 @@
 import { Button, ExportButton, formatCount, LoadingButton, Metric, Metrics, Notice, openFile, Page, SearchInput, Section, Segmented, Sheet, StatusDot, Table, Textarea, Toolbar } from '@halfdesk/dashboard';
 import { useState } from 'react';
+import { BuildButton, unbuilt } from '../components/Build';
 import { DeckTabs } from '../components/DeckTabs';
 import { Behind, KIND, named, trust } from '../components/Figures';
 import { Progress } from '../components/Progress';
@@ -45,8 +46,9 @@ export function Sources({ deck, entry }: { deck: Deck; entry: Entry }) {
       description="Every number on the slides, where it comes from, and what still has to be found."
       actions={
         <>
-          {book && <ExportButton name={`${fileName(deck.title)} sources.xlsx`} from={`${entry.folder}/${book}`}>Save the workbook</ExportButton>}
-          {book && <Button onClick={() => openFile({ path: `${entry.folder}/${book}` }).catch(() => setError('No program on this computer opens Excel files. Save the workbook and open it in Excel, Numbers or Google Sheets.'))}>Open in Excel</Button>}
+          {unbuilt(deck) && <BuildButton deck={deck} entry={entry} onError={setError} />}
+          {book && !unbuilt(deck) && <ExportButton name={`${fileName(deck.title)} sources.xlsx`} from={`${entry.folder}/${book}`}>Save the workbook</ExportButton>}
+          {book && !unbuilt(deck) && <Button onClick={() => openFile({ path: `${entry.folder}/${book}` }).catch(() => setError('No program on this computer opens Excel files. Save the workbook and open it in Excel, Numbers or Google Sheets.'))}>Open in Excel</Button>}
         </>
       }
     >
