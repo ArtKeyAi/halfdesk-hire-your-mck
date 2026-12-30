@@ -32,7 +32,7 @@ When one is missing, isn't in the files, and another answer to it would change t
 
 - 1 to 4 questions, the one that changes most first. Each asks one thing (not "what, and how big"), in plain words, in under 15 words.
 - `options`: 2 to 4 likely answers of a few words each. Leave them out for a name or a number.
-- `assume`: what you go by when it is left empty, said so it can be read after "it assumes:". Leave it out when you can't go on without the answer: the person then has to give one. Where something is always goes without it.
+- `assume`: what you go by when it is left empty, said so it can be read after "it assumes:". Only the question where something is goes without it: that one the person has to answer. For a number they may not know, say what you would use instead: "published 2026 rates", "an estimate from their yearly sales".
 - Don't ask what you can look up, what the brief, the files or `preferences.md` say, what changes nothing, or about length, look or style: the form asked that.
 - `answers` in `brief.json` means the person has answered: never ask again. One with only an `assume` was left empty: go by it, and say so in a footnote on the slide that leans on it.
 - A brief that says it all gets no questions: go straight on. Kind `compile` never gets one.
@@ -78,6 +78,7 @@ The brief's `kind`: `full` (a deck with every number sourced), `storyline` (titl
  "slides": [{"id": "1", "section_id": "1", "title": "...", "archetype": "line-trend",
    "unit_line": "**Metric**, unit, period",
    "so_what": "the takeaway this slide has to prove",
+   "shape": {"labels": ["2023", "2024", "2025", "2026"], "series": ["Own", "Rent"]},
    "data_requirements": [{"description": "the numbers it needs, exactly", "recommended_exhibit": "Line: ...", "candidate_sources": ["US Census BTOS"]}]}]}
 ```
 
@@ -85,10 +86,11 @@ The brief's `kind`: `full` (a deck with every number sourced), `storyline` (titl
 - The summary fits on one page at full size or it is refused. With 3 items: two lines each and two or three sub-points. With 4 or 5: one line each (95 characters) and two sub-points of 10 words at most. The answer: 25 words at most.
 - Titles: a judgment, 21 words at most, no period, in varied shapes; never "X, so Y" twice. Read alone and in order, they tell the story. Before the data is in, a title says what you expect to prove, without made-up numbers.
 - Choose slide types with the routing table in `archetypes.md`. No type more than three times. Charts first, few tables.
+- `shape` on every slide: what its chart will show, by name, so the person sees a real chart with "?" for its numbers. `labels` (2 to 8, a few words each) are its bars, points, periods, rows, steps or boxes; `series` its layers, its table columns, a roadmap's periods, or the two axes of a scatter or matrix. A waterfall's labels end on the total. Names only, no numbers you would have to look up.
 - End on what to do: the last section holds the plan, the conditions and when to stop.
 - Name real sources in `candidate_sources`: a statistics office, a regulator, a filing, the person's own file.
 
-3. Fix what it says, once. For kind `storyline`, give each slide its real exhibit with `"? ..."` values too. Then end with `final: true` (it can be in the same call), and say the answer in one sentence.
+3. Fix what it says, once. Then end with `final: true` (it can be in the same call), and say the answer in one sentence.
 
 ## The slides
 

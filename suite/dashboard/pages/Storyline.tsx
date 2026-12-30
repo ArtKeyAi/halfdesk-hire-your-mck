@@ -13,6 +13,7 @@ type Edits = { titles: Record<string, string>; summary: Record<string, string>; 
 const CLEAN: Edits = { titles: {}, summary: {}, thought: null, remove: [], order: null };
 /** Edits not saved yet, by deck and version, so a look at the slides doesn't lose them. */
 const unsaved = new Map<string, Edits>();
+export const hasUnsaved = (deck: Deck, entry: Entry) => { const edits = unsaved.get(`${entry.id} ${deck.built ?? ''}`); return edits !== undefined && JSON.stringify(edits) !== JSON.stringify(CLEAN); };
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 export function Storyline({ deck, entry }: { deck: Deck; entry: Entry }) {

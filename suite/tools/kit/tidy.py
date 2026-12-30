@@ -4,6 +4,8 @@
     a footnote that names the same number again and again    names it once
     a source line that runs off the bottom of the slide      gets smaller, then shorter
     a US map's legend on top of Alaska                       moves to a row under the map
+    a line without numbers, drawn like a real one            turns grey and dashed
+    a waterfall without numbers that says "$?M"              says "?", whatever it measures
     a milestone's name that runs over the next one           is told to the agent, who can shorten it
 """
 
@@ -17,6 +19,7 @@ from pptx import Presentation
 from pptx.util import Inches, Pt
 
 A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
+C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
 LOW = 'Lower confidence ('
 
 
@@ -117,6 +120,20 @@ def move_legend(slide, measure) -> None:
         x += w + 0.62
 
 
+def open_lines(space) -> None:
+    """Lines whose every label is a "?": grey and dashed, so nobody reads a trend in them."""
+    lines = list(space.iter(f'{C}lineChart'))
+    if not lines or {t.text for t in space.iter(f'{A}t') if (t.text or '').strip()} != {'?'}:
+        return
+    for line in (ln for chart in lines for ser in chart.iter(f'{C}ser') for look in ser.findall(f'{C}spPr') for ln in look.iter(f'{A}ln')):
+        for old in [x for x in line if x.tag in (f'{A}solidFill', f'{A}prstDash')]:
+            line.remove(old)
+        fill = line.makeelement(f'{A}solidFill', {})
+        fill.append(fill.makeelement(f'{A}srgbClr', {'val': '9AA3AD'}))
+        line.insert(0, fill)
+        line.insert(1, line.makeelement(f'{A}prstDash', {'val': 'dash'}))
+
+
 def crossed(slide, measure) -> list[str]:
     """Names of milestones that run over the next one's diamond."""
     marks = [box(s) for s in slide.shapes if (g := s._element.find(f'.//{A}prstGeom')) is not None and g.get('prst') == 'diamond']
@@ -142,6 +159,12 @@ def tidy(path: Path, ids: list[str], measure) -> list[dict]:
         for text in slide._element.iter(f'{A}t'):
             if LOW in (text.text or ''):
                 text.text = once(text.text)
+        charts = [shape.chart._chartSpace for shape in slide.shapes if getattr(shape, 'has_chart', False) and shape.has_chart]
+        for space in charts:
+            open_lines(space)
+        for text in (t for part in (slide._element, *charts) for t in part.iter(f'{A}t')):
+            if '$?M' in (text.text or ''):
+                text.text = '?'
         for shape in slide.shapes:
             if shape.has_text_frame and re.match(r'Sources?: ', shape.text_frame.text) and look_of(shape)[1] <= 9:
                 fit_source(shape, bottom, measure)

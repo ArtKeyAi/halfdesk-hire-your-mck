@@ -242,12 +242,15 @@ def plain_shapes(spec: dict, broken: list[dict]) -> list[str]:
 def draw(folder: Path, spec: dict, brief: dict, state: dict, found: list[dict]) -> dict:
     """Renders the .pptx and the source workbook, draws the pictures, and writes view.json."""
     pptx, xlsx, grade, measure, tokens, _ = skill_modules()
-    from kit import preview, tidy, view
+    from kit import preview, sketch, tidy, view
     name = folder.name
     old = state.get('files') or {}
     fresh = folder / '.fresh'
     fresh.mkdir(exist_ok=True)
-    made = pptx.render(spec, str(fresh / 'deck.pptx'))
+    try:
+        made = pptx.render(sketch.shaped(spec, state.get('shapes')), str(fresh / 'deck.pptx'))
+    except Exception:  # a shape is never worth a deck: without it, whatever still stops is the deck's own
+        made = pptx.render(spec, str(fresh / 'deck.pptx'))
     xlsx.render(spec, str(fresh / 'sources.xlsx'), tokens.resolve(made['theme'])['primary'])
     for line in made['warnings']:
         hit = re.match(r'p\d+ \(slide ([^)]+)\): (.*)', line, re.S)
@@ -426,7 +429,7 @@ def cmd_ask(deck: str, raw: str) -> int:
         row = {'ask': row} if isinstance(row, str) else row
         if isinstance(row, dict) and str(row.get('ask') or '').strip():
             options = row.get('options') if isinstance(row.get('options'), list) else []
-            questions.append({'ask': short(row['ask'], 180), 'options': [short(o, 60) for o in options if str(o).strip()][:4], **({'assume': short(row['assume'], 180)} if row.get('assume') and not places.match(str(row['ask'])) else {})})
+            questions.append({'ask': short(row['ask'], 180), 'options': [short(o, 60) for o in options if str(o).strip()][:4], **({} if places.match(str(row['ask'])) else {'assume': short(row.get('assume') or 'an estimate, with its basis on the slide', 180)})})
     if not questions:
         raise Refused('Send the questions as [{"ask": "...", "options": ["...", "..."], "assume": "..."}].')
     seen = load(folder / 'view.json', {})
@@ -479,6 +482,9 @@ def cmd_build(deck: str, raw: str = '', final: str = 'false') -> int:
         if first:
             state['undo'] = 'back'
         doing(folder, 'Checking every source again' if last else 'Checking and drawing the slides')
+        for row in changes.get('slides') or []:  # what a slide without data shows, kept beside the deck
+            if isinstance(row, dict) and row.get('id') and 'shape' in row:
+                state.setdefault('shapes', {})[str(row['id'])] = row.pop('shape')
         spec = S.merge(before or {}, changes)
         state['finished'] = last
         refused: list[str] = []

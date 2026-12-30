@@ -31,6 +31,7 @@ requirements:
     - tools/kit/spec.py
     - tools/kit/sources.py
     - tools/kit/view.py
+    - tools/kit/sketch.py
     - tools/kit/tidy.py
     - tools/kit/preview.py
 

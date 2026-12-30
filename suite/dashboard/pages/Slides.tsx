@@ -10,6 +10,7 @@ import { Present } from '../components/Present';
 import { Progress } from '../components/Progress';
 import { act, finishing, LOOKS, pictureOf, say, useDeckRuns, type Deck, type Entry, type Figure, type Look, type Slide } from '../lib/decks';
 import { useNav } from '../lib/nav';
+import { hasUnsaved } from './Storyline';
 
 const IDEAS: Record<string, string[]> = {
   content: ['Use another kind of chart', 'Shorter title', 'Less text', 'Compare with last year'],
@@ -22,6 +23,7 @@ export function Slides({ deck, entry }: { deck: Deck; entry: Entry }) {
   const [side, setSide] = useState<'change' | 'numbers'>('numbers');
   const [shown, setShown] = useState<Figure | null>(null);
   const [presenting, setPresenting] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const strip = useRef<HTMLDivElement>(null);
   const slides = deck.slides.filter((slide) => slide.picture);
@@ -63,27 +65,42 @@ export function Slides({ deck, entry }: { deck: Deck; entry: Entry }) {
     setError(null);
     openFile({ path: `${entry.folder}/${deck.files.pptx}` }).catch(() => setError('No program on this computer opens PowerPoint files. Save a copy and open it in PowerPoint, Keynote or Google Slides.'));
   };
+  const plan = deck.stage === 'storyline' && deck.kind !== 'storyline';
+  const build = async () => {
+    if (hasUnsaved(deck, entry)) return turnTo('storyline'); // the edits there go in first
+    setStarting(true);
+    setError(null);
+    await startRun({ workflow: finishing(deck), inputs: { deck: entry.id } }).catch((e: unknown) => setError(say(e)));
+    setStarting(false);
+  };
   return (
     <Page
       title={deck.title}
-      description={deck.stage === 'storyline' ? 'The storyline as slides: each box still has to be filled.' : deck.subtitle || undefined}
+      description={plan ? 'The plan, slide by slide.' : deck.subtitle || undefined}
       actions={
         <>
           <Back deck={deck} entry={entry} />
           <LookButton deck={deck} entry={entry} locked={runs.length > 0} />
-          <Button onClick={() => setPresenting(true)}><PlayIcon /> Present</Button>
+          {!plan && <Button onClick={() => setPresenting(true)}><PlayIcon /> Present</Button>}
           {deck.files.pptx && <ExportButton name={`${fileName(deck.title)}.pptx`} from={`${entry.folder}/${deck.files.pptx}`}>Save a copy</ExportButton>}
-          {deck.files.pptx && <Button variant="primary" onClick={open}>Open in PowerPoint</Button>}
+          {deck.files.pptx && <Button variant={plan ? undefined : 'primary'} onClick={open}>Open in PowerPoint</Button>}
         </>
       }
     >
       <DeckTabs />
       {runs.map((run) => <Progress key={run.id} run={run} />)}
       <LastWord deck={entry.id} />
-      {deck.stage === 'storyline' && deck.kind !== 'storyline' && runs.length === 0 && (
-        <Notice tone="neutral">
-          <span className="flex flex-wrap items-center gap-3">These slides have no data yet. <Button size="sm" onClick={() => turnTo('storyline')}>Read the storyline</Button></span>
-        </Notice>
+      {plan && runs.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md border border-border-strong p-5">
+          <div className="min-w-0 flex-1" style={{ minWidth: 260 }}>
+            <p className="text-title-sm">This is the plan, not the finished deck</p>
+            <p className="mt-1 text-body text-pretty text-fg-secondary">{`Every “?” is a number that still has to be found. Building the deck looks them up, draws the real charts and writes what they mean${deck.kind === 'deep' ? '' : ', usually in 5 to 12 minutes'}.`}</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button onClick={() => turnTo('storyline')}>Change the plan</Button>
+            <LoadingButton variant="primary" loading={starting} onClick={() => void build()}>Build the deck</LoadingButton>
+          </div>
+        </div>
       )}
       {deck.stage === 'part' && !entry.sample && runs.length === 0 && (
         <Notice tone="neutral">
