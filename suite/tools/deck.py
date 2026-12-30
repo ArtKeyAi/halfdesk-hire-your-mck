@@ -41,6 +41,7 @@ from kit import apps, env  # noqa: E402
 
 LONGEST = 180  # characters in a title, as the skill's schema allows
 NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,59}$')
+SAME_RUN = 180  # seconds: a build this soon after another belongs to the same request
 
 
 class Refused(Exception):
@@ -301,16 +302,24 @@ def undrawable(spec: dict, folder: Path) -> dict[str, str]:
     return bad
 
 
-def asked(folder: Path) -> dict | None:
-    """The deck as it was when the app asked for the change now going on, while that change is still being made: an agent
-    can build two or three times for one request, and taking it back means all of them."""
+def ago(stamp: str) -> float:
+    return (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(stamp)).total_seconds()
+
+
+def asked(folder: Path) -> tuple[dict | None, bool]:
+    """For a build: the deck as it was when the app asked for the change now going on, and whether this build only goes on
+    with work already under way. One request can take an agent several builds, and taking it back means all of them."""
+    path = folder / 'log.jsonl'
+    lines = [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines()] if path.exists() else []
+    drawn = [ago(line['at']) for line in lines if line['do'] in ('build', 'edit', 'theme', 'undo') and line.get('ok')]
+    going = bool(drawn) and drawn[-1] < SAME_RUN
     kept = load(folder / 'keep.json')
-    if not kept:
-        return None
-    lines = (folder / 'log.jsonl').read_text(encoding='utf-8').splitlines() if (folder / 'log.jsonl').exists() else []
-    last = max([kept['at'], *(json.loads(line)['at'] for line in lines[-1:])])
-    quiet = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(last)
-    return kept['spec'] if quiet.total_seconds() < 180 else None
+    if kept:
+        since = [t for t in drawn if t <= ago(kept['at'])]
+        steps = [*since, 0.0]
+        if all(a - b < SAME_RUN for a, b in zip(steps, steps[1:])) if since else ago(kept['at']) < 900:
+            return kept['spec'], going
+    return None, going
 
 
 def rebuild(folder: Path, spec: dict, state: dict, *, recheck: bool = False) -> tuple[dict, list[dict], dict | None]:
@@ -411,9 +420,10 @@ def cmd_build(deck: str, raw: str = '', final: str = 'false') -> int:
     with held(folder):
         state = load(folder / 'state.json', {})
         before = load(folder / 'deck.json')
-        first = bool(state.get('finished') and changes)  # the first change of a new run
+        kept, going = asked(folder)
+        first = bool(state.get('finished') and changes and (kept or not going))  # the first change of a new request
         if first:
-            state.update(finished=False, undo='back')
+            state['undo'] = 'back'
         doing(folder, 'Checking every source again' if last else 'Checking and drawing the slides')
         spec = S.merge(before or {}, changes)
         state['finished'] = last
@@ -438,7 +448,7 @@ def cmd_build(deck: str, raw: str = '', final: str = 'false') -> int:
             save(folder / 'state.json', state)
             save(folder / 'view.json', seen)
         elif first:
-            remember(folder, 'Last change', asked(folder) or before)
+            remember(folder, 'Last change', kept or before)
     c = seen['counts']
     ghosts = seen['stage'] == 'storyline' or seen['kind'] == 'storyline'
     if seen['stage'] == 'storyline':  # the answer is tested once there is data to test it with
