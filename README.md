@@ -1,5 +1,9 @@
 # Hire your McK for Halfdesk
 
+[![A question becomes an 11-slide deck; a click on a number shows its source, and a title is changed](video/out/hire-your-mck.webp)](video/out/hire-your-mck.mp4)
+
+**[Watch the film](video/out/hire-your-mck.mp4)** (28 seconds, silent).
+
 Built on [brianlee0113/hire-your-mck](https://github.com/brianlee0113/hire-your-mck) by Brian Dongwoo Lee, the skill that does the thinking and
 draws the slides. This repo puts a desktop app around it.
 
@@ -30,7 +34,6 @@ They show real decks made with the suite in 3 to 11 minutes each. The companies 
 - **Python 3.10 or newer.** The packages (about 60 MB) go in `~/.hire-your-mck` on first use.
 - **An AI that can search the web.** Pick a strong model.
 - **PowerPoint only to edit a deck,** not to make or preview one.
-
 
 ## For developers
 
